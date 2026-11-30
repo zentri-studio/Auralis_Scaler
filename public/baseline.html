@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zentri · Initial status</title>
+<link rel="stylesheet" href="assets/css/zentri.css">
+<script src="assets/js/theme.js"></script>
+<style>
+  .ask { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); width: min(1000px, 94vw); padding: var(--s6); z-index: 10; }
+  .opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s4); margin-top: var(--s5); }
+  .opt { padding: var(--s5); border-radius: 14px; border: 1px solid var(--border-color); background: rgb(var(--glass-tint) / 0.45); display: flex; flex-direction: column; gap: 8px; transition: background 0.15s, transform 0.15s; min-height: 150px; }
+  .opt:hover { background: var(--hover); transform: translateY(-2px); }
+  .opt .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--color-primary); color: var(--on-primary); }
+  .opt b { font-weight: var(--font-weight-heading); }
+  @media (max-width: 900px) { .opts { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<div class="scene"><canvas id="cv"></canvas></div>
+<div class="ask glass">
+  <div class="row between wrap"><div><div class="label">First run · initial status</div><h2 style="margin-top:4px">How far along is the site?</h2></div>
+    <div class="row small muted" id="sched"></div></div>
+  <div class="opts" id="opts"></div>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/scene.js"></script>
+<script>
+(function () {
+  const { $ } = U, I = U.icon;
+  U.topbar({ title: 'Riverside Residences · Tower A' });
+  U.mockNav();
+  const sc = new ZScene($('#cv'), { elements: Z.elements, gridX: Z.GRID_X.map((x, i) => ({ t: x, v: i * 6 })), gridZ: Z.GRID_Z.map((x, i) => ({ t: x, v: i * 6 })) });
+  sc.style = () => ({ glass: true });
+  sc.fit(null, { instant: true, k: 0.95 });
+  sc.cam.target[1] -= 6;
+  const opt = (href, icon, title, text) => `<a class="opt" href="${href}"><span class="ic">${I(icon)}</span><b>${title}</b><span class="muted small">${text}</span></a>`;
+  $('#opts').innerHTML =
+    opt(Z.wsUrl() .replace('.html', '.html?baseline=1'), 'circle-dot', 'Fresh start · 0%', 'Nothing built yet. Everything is set to Not started in one click.') +
+    opt('capture.html?mode=bulk&from=baseline', 'camera', 'Upload site photos', 'Drop recent photos. The AI places them in the model and proposes status.') +
+    opt('capture.html?mode=describe&from=baseline', 'message-square', 'Describe it', '“Foundation and ground floor done, Level 1 slab shuttering in progress.”') +
+    opt(Z.wsUrl('layers=1'), 'list', 'Mark it in the model', 'Select storeys or groups in Layers and set them Completed.');
+  $('#sched').innerHTML = `${I('calendar-range', 'sm')} Schedule: <button class="btn sm ghost" id="imp">Import XER / MPP</button><button class="btn sm ghost" id="gen">${I('wand-sparkles', 'sm')} Generate from model</button>`;
+  $('#imp').onclick = () => U.toast('Schedule import opens here (XER, MPP, CSV)', { icon: 'upload' });
+  $('#gen').onclick = () => U.toast('AI proposed 28 activities from 7 storeys. You can edit durations later in Schedule.', { icon: 'wand-sparkles' });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zentri · Processing IFC</title>
+<link rel="stylesheet" href="assets/css/zentri.css">
+<script src="assets/js/theme.js"></script>
+<style>
+  .pipe { position: fixed; right: 24px; top: 84px; bottom: 24px; width: 380px; padding: var(--s5); display: flex; flex-direction: column; gap: 4px; overflow: auto; }
+  .stg { display: flex; gap: 10px; align-items: flex-start; padding: 8px 6px; border-radius: 10px; color: var(--text-3); }
+  .stg.on { color: var(--text-1); background: var(--hover); }
+  .stg.done { color: var(--text-2); }
+  .stg .ic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--border-color); flex: none; margin-top: 1px; }
+  .stg.done .ic { background: var(--status-completed); color: #fff; border-color: transparent; }
+  .stg.on .ic { border-color: var(--accent-cyan); }
+  .stg .cnt { font-size: 0.82em; color: var(--text-2); }
+  .spin { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--accent-cyan); border-right-color: transparent; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .title { position: fixed; left: 28px; top: 84px; z-index: 5; }
+  .warn { padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--status-in-progress) 40%, transparent); font-size: 0.86em; display: flex; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="scene"><canvas id="cv"></canvas></div>
+<div class="title hud"><div class="label">IFC processing</div><h2 id="pname" style="margin-top:4px"></h2><p class="muted small" id="sub">Building the project database from your models. This runs once.</p></div>
+<aside class="pipe glass" id="pipe"></aside>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/scene.js"></script>
+<script>
+(function () {
+  const { $, esc } = U, I = U.icon;
+  U.topbar({ title: 'Processing' });
+  U.mockNav();
+  const np = JSON.parse(localStorage.getItem('zentri.newProject') || 'null');
+  $('#pname').textContent = U.params.get('p') === 'metro' ? 'Metro Office Park' : (np && np.name) || 'Riverside Residences · Tower A';
+  const els = Z.elements.slice().sort((a, b) => a.level - b.level || (a.type === 'slab') - (b.type === 'slab'));
+  const N = els.length;
+  const idx = new Map(els.map((e, i) => [e.id, i]));
+  let t = 0;
+  const sc = new ZScene($('#cv'), { elements: Z.elements, interactive: true, autoOrbit: true, gridX: Z.GRID_X.map((x, i) => ({ t: x, v: i * 6 })), gridZ: Z.GRID_Z.map((x, i) => ({ t: x, v: i * 6 })) });
+  sc.style = (e) => { const i = idx.get(e.id), solid = (t - 0.25) / 0.6 * N, wire = (t / 0.55) * N; if (i < solid) return { color: ZTheme.mode() === 'dark' ? '#5A6370' : '#CDD2D9' }; if (i < wire) return { wire: true }; return { hidden: true }; };
+  sc.fit(null, { instant: true, k: 1.0 });
+  sc.cam.target[0] += 6;
+  sc.lastInteract = -1e9;
+
+  const counts = { IfcColumn: 0, IfcSlab: 0, IfcWall: 0 };
+  Z.elements.forEach((e) => counts[e.ifc]++);
+  const stages = [
+    ['Upload & validate', 'Files received · schemas valid'],
+    ['Parse geometry', `${N} elements`],
+    ['Spatial structure', 'Site › Building › 7 storeys'],
+    ['Elements & properties', `Columns ${counts.IfcColumn} · Slabs ${counts.IfcSlab} · Walls ${counts.IfcWall}`],
+    ['Quantities → draft BOQ', `${Z.boq.length} BOQ lines`],
+    ['Build project database', `${N} GUID ↔ record links (2-way sync)`],
+    ['Assign default checklists', '3 templates · from Settings › Checklist templates'],
+    ['Ready', ''],
+  ];
+  function render() {
+    const cur = Math.min(stages.length - 1, Math.floor(t * (stages.length - 1) + 0.0001));
+    const done = t >= 1;
+    $('#pipe').innerHTML = `<div class="row between"><h3>Pipeline</h3><span class="num small muted">${Math.round(t * 100)}%</span></div>
+      <div class="bar" style="--c:var(--accent-cyan);margin:6px 0 10px"><i style="width:${t * 100}%"></i></div>
+      ${stages.map((s, i) => `<div class="stg ${i < cur || done ? 'done' : i === cur ? 'on' : ''}"><span class="ic">${i < cur || done ? I('check', 'sm') : i === cur ? '<span class="spin"></span>' : ''}</span><div><div>${s[0]}</div>${(i <= cur || done) && s[1] ? `<div class="cnt num">${s[1]}</div>` : ''}</div></div>`).join('')}
+      ${t > 0.45 ? `<div class="label" style="margin-top:12px">Warnings · non-blocking</div>
+        <div class="warn">${I('triangle-alert', 'sm')}<span class="grow">12 Level 3 walls have no FireRating property</span><a class="faint small" href="#">Fix later</a></div>
+        <div class="warn" style="margin-top:6px">${I('triangle-alert', 'sm')}<span class="grow">Storey “Roof” has no elements · skipped</span></div>` : ''}
+      <div style="flex:1"></div>
+      ${done ? `<a class="btn primary block" href="baseline.html">${I('cuboid', 'sm')} Open workspace</a><p class="faint small" style="margin-top:8px;text-align:center">First time: capture what is already built.</p>` : '<p class="faint small">You can leave this page. We will notify you when it is ready.</p>'}`;
+  }
+  const start = performance.now();
+  (function loop() {
+    t = Math.min(1, (performance.now() - start) / 9000);
+    render();
+    sc.request();
+    if (t < 1) setTimeout(loop, 120);
+  })();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zentri · New project</title>
+<link rel="stylesheet" href="assets/css/zentri.css">
+<script src="assets/js/theme.js"></script>
+<style>
+  .wiz { max-width: 980px; margin: 0 auto; padding: var(--s6); }
+  .steps { display: flex; align-items: center; gap: 12px; margin-bottom: var(--s6); }
+  .step { display: flex; align-items: center; gap: 8px; color: var(--text-3); font-weight: var(--font-weight-label); }
+  .step i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--border-color); font-style: normal; font-size: 0.85em; }
+  .step.on { color: var(--text-1); } .step.on i { background: var(--color-primary); color: var(--on-primary); border-color: transparent; }
+  .step.done { color: var(--text-2); } .step.done i { background: var(--status-completed); color: #fff; border-color: transparent; }
+  .steps .ln { flex: 1; height: 1px; background: var(--hairline); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s6); }
+  .map { height: 220px; border-radius: 12px; overflow: hidden; position: relative; cursor: crosshair; border: 1px solid var(--border-color); }
+  .map svg { width: 100%; height: 100%; display: block; }
+  .file { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-color); margin-top: 8px; }
+  .opt { padding: 14px; border-radius: 12px; border: 1px dashed var(--border-color); display: flex; gap: 10px; align-items: center; cursor: pointer; }
+  .opt:hover { background: var(--hover); }
+  .foot { display: flex; justify-content: space-between; align-items: center; margin-top: var(--s6); }
+  .drop:hover { background: var(--hover); cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="scene"></div>
+<main class="page"><div class="wiz glass" id="wiz"></div></main>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+(function () {
+  const { $, $$, esc } = U, I = U.icon;
+  U.topbar({ title: 'New project' });
+  U.mockNav();
+  const st = { step: 1, name: '', client: '', city: '', start: '2026-03-03', end: '2027-06-30', pin: [58, 46], files: [], extras: {}, team: [] };
+
+  const map = () => `<svg viewBox="0 0 100 60" preserveAspectRatio="none"><rect width="100" height="60" fill="rgb(var(--glass-tint) / 0.5)"/>
+    ${[8, 21, 33, 47, 62, 77, 90].map((x) => `<line x1="${x}" y1="0" x2="${x + 6}" y2="60" stroke="var(--hairline)" stroke-width="${x === 47 ? 1.6 : 0.6}"/>`).join('')}
+    ${[9, 22, 35, 49].map((y) => `<line x1="0" y1="${y}" x2="100" y2="${y - 4}" stroke="var(--hairline)" stroke-width="${y === 35 ? 1.6 : 0.6}"/>`).join('')}
+    <path d="M0 52 C 20 44, 40 58, 62 50 S 90 40, 100 46" fill="none" stroke="color-mix(in srgb, var(--accent-cyan) 35%, transparent)" stroke-width="2.5"/>
+    <rect x="${st.pin[0] - 6}" y="${st.pin[1] - 5}" width="12" height="9" fill="color-mix(in srgb, var(--accent-cyan) 18%, transparent)" stroke="var(--accent-cyan)" stroke-width="0.4"/>
+    <circle cx="${st.pin[0]}" cy="${st.pin[1] - 1}" r="1.6" fill="var(--accent-cyan)"/></svg>`;
+
+  function render() {
+    const s = st.step;
+    const stepEl = (n, label) => `<div class="step ${s === n ? 'on' : s > n ? 'done' : ''}"><i>${s > n ? I('check', 'sm') : n}</i>${label}</div>`;
+    let body = '';
+    if (s === 1) body = `<div class="grid2">
+      <div class="col" style="gap:14px">
+        <label class="field"><span>Project name</span><input class="input" id="f-name" placeholder="e.g. Riverside Residences · Tower A" value="${esc(st.name)}"></label>
+        <label class="field"><span>Client</span><input class="input" id="f-client" placeholder="Client or developer" value="${esc(st.client)}"></label>
+        <div class="row" style="gap:12px"><label class="field grow"><span>Start</span><input class="input" type="date" id="f-start" value="${st.start}"></label><label class="field grow"><span>End</span><input class="input" type="date" id="f-end" value="${st.end}"></label></div>
+        <p class="faint small">That's all we need to start. Levels, elements and quantities are read from the IFC.</p>
+      </div>
+      <div class="col" style="gap:8px"><span class="small muted" style="font-weight:500">Location · click the map to drop the pin</span><div class="map" id="map">${map()}</div>
+        <input class="input" id="f-city" placeholder="Search address or area" value="${esc(st.city)}">
+        <span class="tag" style="width:fit-content">${I('clock', 'sm')} Site time zone: IST (UTC+5:30) · shown in the top bar</span></div></div>`;
+    if (s === 2) body = `<div class="grid2"><div>
+        <div class="drop" id="drop" style="padding:34px 14px">${I('upload', 'lg')}<div style="margin-top:6px"><b>Drop IFC files here</b> or click to browse</div><div class="faint small">IFC2x3 · IFC4 · several disciplines at once</div></div>
+        <div id="files">${st.files.map((f, i) => `<div class="file">${I('cuboid')}<div class="grow"><div class="small" style="font-weight:500">${f.name}</div><div class="faint tiny">${f.size} MB · ${f.schema} detected</div></div>
+          <button class="chip sm" data-disc="${i}">${f.disc} ${I('chevron-down', 'sm')}</button>${f.p < 100 ? `<div class="bar" style="width:70px;--c:var(--accent-cyan)"><i style="width:${f.p}%"></i></div>` : `<span style="color:var(--status-completed)">${I('circle-check', 'sm')}</span>`}</div>`).join('')}</div>
+      </div><div class="col" style="gap:10px"><div class="label">Optional · now or later</div>
+        <div class="opt" data-x="drawings">${I('file-text')}<div class="grow"><b class="small">Drawings & documents</b><div class="faint tiny">PDF, DWG · the AI reads title blocks</div></div>${st.extras.drawings ? I('circle-check', 'sm') : I('plus', 'sm')}</div>
+        <div class="opt" data-x="schedule">${I('calendar-range')}<div class="grow"><b class="small">Schedule</b><div class="faint tiny">Primavera XER, MS Project, CSV · or generate it from the model later</div></div>${st.extras.schedule ? I('circle-check', 'sm') : I('plus', 'sm')}</div>
+      </div></div>`;
+    if (s === 3) body = `<div class="grid2"><div class="col" style="gap:10px">
+        <div class="row" style="gap:8px"><input class="input grow" id="inv" placeholder="name@company.com"><select class="select" id="invRole" style="width:170px">${Object.entries(Z.ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><button class="btn" id="add">Invite</button></div>
+        ${st.team.map((t) => `<div class="file"><span class="avatar sm">${esc(t.email[0].toUpperCase())}</span><span class="grow small">${esc(t.email)}</span><span class="tag">${Z.ROLES[t.role]}</span></div>`).join('') || '<p class="faint small">Nobody invited yet. You can do this later in Settings › Members.</p>'}
+      </div><div class="faint small">Roles decide the default workspace: project managers land on the Time Lens, site managers on Command Space.</div></div>`;
+    $('#wiz').innerHTML = `<div class="steps">${stepEl(1, 'Basics')}<span class="ln"></span>${stepEl(2, 'Models')}<span class="ln"></span>${stepEl(3, 'Team (optional)')}</div>
+      <h2 style="margin-bottom:var(--s5)">${['Project basics', 'BIM models', 'Invite your team'][s - 1]}</h2>${body}
+      <div class="foot"><a class="btn ghost" href="${s === 1 ? 'projects.html' : '#'}" id="back">${s === 1 ? 'Cancel' : 'Back'}</a>
+        <div class="row">${s === 3 ? '<button class="btn ghost" id="skip">Skip</button>' : ''}<button class="btn primary" id="next">${s === 3 ? `${I('zap', 'sm')} Create & process` : 'Continue'} ${s < 3 ? I('chevron-right', 'sm') : ''}</button></div></div>`;
+    bind();
+  }
+  function save() {
+    ['name', 'client', 'start', 'end', 'city'].forEach((k) => { const el = $('#f-' + k); if (el) st[k] = el.value; });
+  }
+  function bind() {
+    const back = $('#back');
+    if (st.step > 1) back.onclick = (e) => { e.preventDefault(); save(); st.step--; render(); };
+    $('#next').onclick = () => {
+      save();
+      if (st.step === 2 && !st.files.length) { U.toast('Add at least one IFC file (click the drop zone)', { icon: 'info' }); return; }
+      if (st.step < 3) { st.step++; render(); return; }
+      finish();
+    };
+    const sk = $('#skip');
+    if (sk) sk.onclick = finish;
+    const m = $('#map');
+    if (m) m.onclick = (e) => { const r = m.getBoundingClientRect(); st.pin = [((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 60]; save(); if (!st.city) st.city = 'Gachibowli, Hyderabad'; render(); };
+    const d = $('#drop');
+    if (d) d.onclick = addFiles;
+    $$('[data-disc]').forEach((b) => (b.onclick = () => U.menu(b, ['Architecture', 'Structure', 'MEP'].map((x) => ({ label: x, fn: () => { st.files[+b.dataset.disc].disc = x; render(); } })))));
+    $$('[data-x]').forEach((o) => (o.onclick = () => { st.extras[o.dataset.x] = !st.extras[o.dataset.x]; render(); }));
+    const add = $('#add');
+    if (add) add.onclick = () => { const v = $('#inv').value.trim(); if (!/.+@.+\..+/.test(v)) { U.toast('Enter an email address', { icon: 'info' }); return; } st.team.push({ email: v, role: $('#invRole').value }); render(); };
+  }
+  async function addFiles() {
+    const base = (st.name || 'Project').replace(/[^A-Za-z0-9]+/g, '').slice(0, 10) || 'Project';
+    const list = [['ARCH', 'Architecture', 84, 'IFC4'], ['STR', 'Structure', 52, 'IFC4'], ['MEP', 'MEP', 61, 'IFC2x3']].filter((f) => !st.files.some((x) => x.name.includes('_' + f[0])));
+    for (const f of list) {
+      const file = { name: `${base}_${f[0]}.ifc`, disc: f[1], size: f[2], schema: f[3], p: 0 };
+      st.files.push(file);
+      for (let p = 20; p <= 100; p += 20) { file.p = p; render(); await U.sleep(120); }
+    }
+  }
+  function finish() {
+    localStorage.setItem('zentri.newProject', JSON.stringify({ name: st.name || 'New project', client: st.client, files: st.files.length }));
+    location.href = 'processing.html';
+  }
+  render();
+})();
+</script>
+</body>
+</html>

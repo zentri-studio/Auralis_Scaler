@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zentri · Site manager mobile</title>
+<link rel="stylesheet" href="assets/css/zentri.css">
+<script src="assets/js/theme.js"></script>
+<style>
+  body { display: grid; place-items: center; }
+  .phone { width: 390px; height: min(820px, 96vh); border-radius: 44px; border: 10px solid #14181f; background: linear-gradient(180deg, var(--bg-scene-top), var(--bg-scene-bottom)); position: relative; overflow: hidden; box-shadow: var(--shadow-strong); }
+  .phone .notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 120px; height: 26px; background: #14181f; border-radius: 0 0 16px 16px; z-index: 10; }
+  .scr { position: absolute; inset: 0; padding: 44px 18px 18px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+  .big { width: 96px; height: 96px; border-radius: 50%; background: var(--color-primary); color: var(--on-primary); display: grid; place-items: center; box-shadow: var(--shadow-strong); }
+  .big svg { width: 38px; height: 38px; }
+  .task { padding: 10px 12px; border-radius: 14px; }
+  .mini { height: 170px; position: relative; border-radius: 14px; overflow: hidden; }
+  .mini canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .vf { position: relative; flex: 1; border-radius: 16px; overflow: hidden; min-height: 300px; background: #1b1f26; }
+  .vf .box { position: absolute; border: 2px solid; border-radius: 4px; }
+  .vf .box span { position: absolute; left: -2px; top: -20px; font-size: 0.7em; padding: 1px 6px; border-radius: 4px; color: #fff; white-space: nowrap; }
+  .shutter { width: 66px; height: 66px; border-radius: 50%; border: 4px solid var(--text-1); display: grid; place-items: center; margin: 0 auto; }
+  .shutter i { width: 50px; height: 50px; border-radius: 50%; background: var(--text-1); }
+  .swipe { padding: 14px; border-radius: 18px; touch-action: pan-y; cursor: grab; transition: transform 0.2s; }
+  .queue { position: absolute; top: 34px; right: 16px; z-index: 5; font-size: 0.78em; }
+</style>
+</head>
+<body>
+<div class="phone"><div class="notch"></div><div class="scr" id="scr"></div></div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/scene.js"></script>
+<script>
+(function () {
+  const { $, $$, esc } = U, I = U.icon;
+  U.mockNav();
+  const byId = (id) => Z.byId[id];
+  const zone = Z.elements.filter((e) => e.level === 4 && e.zone === 'East');
+  const zids = zone.map((e) => e.id);
+  const S = { v: 'home', photos: 0, queued: 0, i: 0, accepted: [] };
+  const proposals = [
+    { label: 'Columns C-08 to C-10', ids: ['L4-C08', 'L4-C09', 'L4-C10'], from: 'In progress 50%', to: { status: 'in-progress', pct: 80 }, toText: 'In progress 80%', conf: 92, kind: 'mixed' },
+    { label: 'Slab S-7, S-8 · shuttering', ids: ['L4-S7', 'L4-S8'], from: 'Not started', to: { status: 'in-progress', pct: 25 }, toText: 'In progress 25%', conf: 81, kind: 'slab' },
+  ];
+  let sc = null;
+  function miniScene(host, ids) {
+    const c = U.el('<canvas></canvas>'); host.appendChild(c);
+    sc = new ZScene(c, { elements: Z.elements, interactive: false, grid: false, gridLabels: false });
+    sc.style = (e) => ({ status: e.status });
+    if (ids) sc.setFocus(ids);
+    sc.fit(ids || zids, { instant: true, k: 1.5 });
+  }
+  function render() {
+    const el = $('#scr');
+    if (S.v === 'home') {
+      el.innerHTML = `${S.queued ? `<span class="chip sm queue">${I('wifi-off', 'sm')} ${S.queued} queued</span>` : ''}
+        <div><div class="faint small">Good evening</div><h2>Level 4 · East zone</h2></div>
+        <div class="mini glass" id="mini"></div>
+        <div class="label">Today · 4 tasks</div>
+        ${['T15', 'T16', 'T12', 'T13'].map((id) => Z.taskById[id]).filter((t) => t.level === 4).map((t) => `<div class="task glass"><div class="row between"><span class="small" style="font-weight:500">${esc(t.name)}</span><span class="num small">${Z.taskPct(t)}%</span></div><div class="bar" style="margin-top:6px"><i style="width:${Z.taskPct(t)}%"></i></div></div>`).join('')}
+        <div style="flex:1"></div>
+        <div class="row" style="justify-content:space-around;align-items:center">
+          <div class="col" style="align-items:center;gap:4px"><button class="icon-btn" id="voice" style="width:52px;height:52px">${I('mic', 'lg')}</button><span class="faint tiny">Voice</span></div>
+          <div class="col" style="align-items:center;gap:6px"><button class="big" id="upd">${I('camera')}</button><b>Update</b></div>
+          <div class="col" style="align-items:center;gap:4px"><a class="icon-btn" href="capture.html?mode=doc&doc=register" style="width:52px;height:52px">${I('users', 'lg')}</a><span class="faint tiny">Attendance</span></div></div>`;
+      miniScene($('#mini'), zids);
+      $('#upd').onclick = () => { S.v = 'cam'; S.photos = 0; render(); };
+      $('#voice').onclick = async () => { $('#voice').innerHTML = '<span class="wave"><i></i><i></i><i></i><i></i><i></i></span>'; await U.sleep(1500); $('#voice').innerHTML = I('mic', 'lg'); U.toast('“C-08 to C-10 poured” · opening review'); setTimeout(() => { S.v = 'review'; S.i = 0; S.accepted = []; render(); }, 700); };
+    } else if (S.v === 'cam') {
+      el.innerHTML = `<div class="row between"><span class="chip sm on">${I('map-pin', 'sm')} Level 4 · East</span><button class="btn sm ghost" id="x">${I('x', 'sm')}</button></div>
+        <div class="vf">${U.photo('mixed', 'm' + S.photos)}<div style="position:absolute;inset:0">${[{ x: 4, y: 20, w: 52, h: 42, c: '#10B981', t: 'Concrete poured · 92%' }, { x: 60, y: 14, w: 34, h: 48, c: '#F59E0B', t: 'Rebar · 84%' }].map((b) => `<div class="box" style="left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%;border-color:${b.c}"><span style="background:${b.c}">${b.t}</span></div>`).join('')}</div></div>
+        ${S.photos ? `<div class="glass" style="padding:12px;border-radius:14px"><div class="row between"><span>${I('sparkles', 'sm')} Found ${proposals.length} updates</span><b class="num">${S.photos} photo${S.photos > 1 ? 's' : ''}</b></div><button class="btn primary block" id="go" style="margin-top:8px">Review</button></div>` : '<p class="faint small" style="text-align:center">Context is set to your zone. Just shoot.</p>'}
+        <button class="shutter" id="shoot"><i></i></button>`;
+      $('#x').onclick = () => { S.v = 'home'; render(); };
+      $('#shoot').onclick = () => { S.photos++; render(); };
+      const g = $('#go'); if (g) g.onclick = () => { S.v = 'review'; S.i = 0; S.accepted = []; render(); };
+    } else if (S.v === 'review') {
+      const p = proposals[S.i];
+      if (!p) return finish();
+      el.innerHTML = `<div class="row between"><b>Confirm updates</b><span class="faint small">${S.i + 1} of ${proposals.length}</span></div>
+        <div class="swipe glass" id="sw"><div class="vf" style="min-height:160px;flex:none;height:160px">${U.photo(p.kind, 'r' + S.i)}</div>
+          <div style="margin-top:10px;font-weight:600">${esc(p.label)}</div><div class="row small" style="margin-top:4px">${I('arrow-right', 'sm')} ${p.from} → <b>${p.toText}</b></div>
+          <div class="faint tiny" style="margin-top:2px">${p.ids.length} elements · confidence ${p.conf}%</div><div class="mini" id="mini" style="height:110px;margin-top:10px"></div></div>
+        <div style="flex:1"></div>
+        <div class="row" style="justify-content:center;gap:28px"><button class="icon-btn" id="no" style="width:60px;height:60px;border:1px solid var(--border-color)">${I('x', 'lg')}</button><button class="icon-btn on" id="yes" style="width:60px;height:60px">${I('check', 'lg')}</button></div>
+        <p class="faint small" style="text-align:center">Swipe right to accept, left to reject</p>`;
+      miniScene($('#mini'), p.ids);
+      const next = (ok) => { if (ok) S.accepted.push(p); S.i++; render(); };
+      $('#yes').onclick = () => next(true);
+      $('#no').onclick = () => next(false);
+      const sw = $('#sw'); let x0 = null;
+      sw.onpointerdown = (e) => { x0 = e.clientX; sw.setPointerCapture(e.pointerId); sw.style.transition = 'none'; };
+      sw.onpointermove = (e) => { if (x0 != null) sw.style.transform = `translateX(${e.clientX - x0}px) rotate(${(e.clientX - x0) / 30}deg)`; };
+      sw.onpointerup = (e) => { if (x0 == null) return; const d = e.clientX - x0; x0 = null; sw.style.transition = ''; if (Math.abs(d) > 90) next(d > 0); else sw.style.transform = ''; };
+    }
+  }
+  function finish() {
+    const list = S.accepted.map((p) => ({ ids: p.ids, to: p.to.status, pct: p.to.pct, src: 'Photo (mobile)', when: 'just now' }));
+    if (list.length) Z.saveChanges(list);
+    $('#scr').innerHTML = `<div style="flex:1;display:grid;place-items:center;text-align:center"><div><div class="big" style="margin:0 auto 14px;background:var(--status-completed);color:#fff">${I('check')}</div>
+      <h2>${S.accepted.length} update${S.accepted.length === 1 ? '' : 's'} saved</h2><p class="muted small" style="margin-top:6px">Progress updated · audit entry added.<br>Same rules as Change Review, one-handed.</p></div></div>
+      <button class="btn primary block" id="home">Done</button><a class="btn block" href="${Z.wsUrl()}">Open the workspace</a>`;
+    $('#home').onclick = () => { S.v = 'home'; render(); };
+  }
+  render();
+})();
+</script>
+</body>
+</html>

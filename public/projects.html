@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zentri · Projects</title>
+<link rel="stylesheet" href="assets/css/zentri.css">
+<script src="assets/js/theme.js"></script>
+<style>
+  :root { --pf-w: 292px; }
+  .bg canvas { opacity: 0.22; }
+
+  /* ---- Left panel: client skyline ---- */
+  .pf { position: fixed; z-index: 30; top: 72px; left: 16px; bottom: 56px; width: var(--pf-w); display: flex; flex-direction: column; overflow: hidden; }
+  .pf .pf-top { padding: 12px 12px 6px; }
+  .pf .scope { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; font-size: 0.82em; }
+  .pf .scope button { display: inline-flex; align-items: center; gap: 2px; height: 26px; padding: 0 8px; border-radius: var(--radius-chip); color: var(--text-2); background: var(--hairline); max-width: 118px; }
+  .pf .scope button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pf .scope button.set { background: var(--color-primary); color: var(--on-primary); }
+  .pf .scope .sep { color: var(--text-3); padding: 0 1px; }
+  .pf .allorg { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 10px; padding: 10px 12px; border-radius: 12px; text-align: left; border: 1px solid transparent; }
+  .pf .allorg:hover { background: var(--hover); }
+  .pf .allorg.on { background: rgb(var(--glass-tint) / 0.75); border-color: var(--border-color); font-weight: 600; }
+  .pf .allorg b { margin-left: auto; font-weight: 600; }
+  .pf .scroll { flex: 1; overflow-y: auto; padding: 4px 12px 12px; }
+  .pf .cl { padding: 10px 10px 8px; border-radius: 12px; border: 1px solid transparent; transition: background 0.15s; }
+  .pf .cl + .cl { margin-top: 4px; }
+  .pf .cl:hover { background: var(--hover); }
+  .pf .cl.on { background: rgb(var(--glass-tint) / 0.75); border-color: var(--border-color); }
+  .pf .cl-h { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; }
+  .pf .cl-h .nm { font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pf .att { display: inline-flex; align-items: center; gap: 4px; font-size: 0.76em; color: var(--text-2); }
+  .sky { display: flex; align-items: flex-end; gap: 6px; height: 64px; margin-top: 8px; padding: 0 2px; border-bottom: 1px solid var(--border-color); }
+  .bk { flex: 1 1 0; max-width: 38px; position: relative; border-radius: 3px 3px 0 0; background: var(--hairline); cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; }
+  .bk > i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--c); border-radius: inherit; opacity: 0.88; }
+  .bk::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: repeating-linear-gradient(to top, transparent 0 7px, rgb(var(--glass-tint) / 0.75) 7px 8px); pointer-events: none; }
+  .bk.proc { background: transparent; border: 1.5px dashed var(--accent-cyan); border-bottom: 0; }
+  .bk.proc::after { display: none; }
+  .bk:hover, .bk.hl { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--text-1); }
+  .bk.sel { box-shadow: 0 0 0 2px var(--color-primary); }
+  .sky-l { display: flex; gap: 6px; padding: 3px 2px 0; }
+  .sky-l span { flex: 1 1 0; max-width: 38px; font-size: 0.64em; color: var(--text-3); text-align: center; overflow: hidden; white-space: nowrap; text-overflow: clip; }
+  .pf .pf-f { border-top: 1px solid var(--hairline); padding: 10px 12px 12px; }
+  .pf .pf-f .label { margin: 4px 0 6px; }
+  .pf .pf-f .row { gap: 6px; }
+  .pf .legend { font-size: 0.72em; color: var(--text-3); margin-top: 8px; line-height: 1.4; }
+
+  /* ---- Main column ---- */
+  .page.with-pf { padding-left: calc(var(--pf-w) + 16px + var(--s8)); }
+  .hdr { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--s5); flex-wrap: wrap; }
+  .hdr .hr { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+  .metrics { display: flex; gap: 4px; padding: 6px; margin-top: 10px; width: fit-content; }
+  .metric { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 14px; border-radius: 12px; text-align: left; position: relative; }
+  .metric:hover { background: var(--hover); }
+  .metric.on { background: rgb(var(--glass-tint) / 0.85); box-shadow: inset 0 0 0 1px var(--border-color); }
+  .metric .k { font-size: 0.8em; color: var(--text-2); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .metric .v { font-size: 1.4em; font-weight: 600; }
+  .metric .v small { font-size: 0.6em; color: var(--text-3); font-weight: 500; }
+  .metric .clr { position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; color: var(--text-2); }
+  .metric .clr:hover { background: var(--hover); color: var(--text-1); }
+  .metric .clr svg { width: 12px; height: 12px; }
+  .metric + .metric::before { content: ""; position: absolute; left: -2px; top: 12px; bottom: 12px; width: 1px; background: var(--hairline); }
+  .metric.attn .v { color: var(--text-1); }
+  .askz { display: flex; align-items: center; gap: 10px; width: min(460px, 40vw); height: 48px; padding: 0 8px 0 16px; border-radius: 999px; }
+  .askz svg { color: var(--accent-cyan); flex: none; }
+  .askz input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 0.98em; }
+  .askz kbd { font: inherit; font-size: 0.74em; color: var(--text-3); padding: 2px 8px; border-radius: 6px; border: 1px solid var(--border-color); }
+  .ans-p { margin-top: var(--s4); padding: 12px 16px; display: flex; gap: 12px; align-items: flex-start; }
+  .ans-p .spark { color: var(--accent-cyan); margin-top: 2px; }
+  .ans-p ul { margin: 4px 0 0; padding-left: 18px; }
+  .fl { margin-top: var(--s4); font-size: 0.86em; color: var(--text-2); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .fl .chip { cursor: default; }
+  .fl button.lnk { color: var(--text-1); text-decoration: underline; text-underline-offset: 3px; }
+  .mrow { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 8px 10px; border-radius: 9px; text-align: left; }
+  .mrow:hover { background: var(--hover); }
+  .mrow .t { display: flex; align-items: center; gap: 8px; width: 100%; }
+  .mrow .t b { font-weight: 500; flex: 1; }
+  .mrow .s { font-size: 0.8em; color: var(--text-2); padding-left: 16px; }
+
+  /* ---- Tiles ---- */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--s5); margin-top: var(--s5); }
+  .tile { display: flex; flex-direction: column; overflow: hidden; cursor: pointer; transition: transform 0.18s, box-shadow 0.18s; min-height: 300px; position: relative; }
+  .tile:hover, .tile.lift { transform: translateY(-3px); box-shadow: var(--shadow-strong); }
+  .tile.lift { outline: 2px solid var(--text-1); outline-offset: -1px; }
+  .tile.hide { display: none; }
+  .tile .mdl { height: 160px; position: relative; }
+  .tile .mdl canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .tile .needs { position: absolute; top: 10px; left: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; font-size: 0.74em; padding: 2px 9px; border-radius: 999px; background: rgb(var(--glass-tint) / 0.85); border: 1px solid color-mix(in srgb, var(--status-in-progress) 55%, transparent); }
+  .tile .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .tile .name { font-weight: var(--font-weight-heading); }
+  .tile .avatars { opacity: 0; transition: opacity 0.15s; }
+  .tile:hover .avatars { opacity: 1; }
+  .tile.new { align-items: center; justify-content: center; text-align: center; gap: 10px; border-style: dashed; }
+  .tile.new .plus { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: var(--color-primary); color: var(--on-primary); }
+  @media (max-width: 1050px) {
+    .pf { display: none; }
+    .page.with-pf { padding-left: var(--s8); }
+    .askz { width: min(460px, 90vw); }
+  }
+</style>
+</head>
+<body>
+<div class="scene bg"><canvas id="bgc"></canvas></div>
+<aside class="pf glass" id="pf" aria-label="Clients and filters"></aside>
+<main class="page with-pf">
+  <div class="page-inner">
+    <div class="hdr">
+      <div>
+        <div class="faint" id="hello"></div>
+        <div class="metrics glass" id="metrics" role="group" aria-label="Portfolio metrics"></div>
+      </div>
+      <div class="hr">
+        <div class="seg" id="view"><button class="on" data-v="grid" title="Grid"></button><button data-v="list" title="List"></button></div>
+        <label class="askz glass" id="askz"><span id="askIcon"></span><input id="askIn" placeholder="Ask Zentri or jump to any BIM model…" autocomplete="off" aria-label="Ask Zentri or jump to a model"><kbd id="kbd">⌘K</kbd></label>
+      </div>
+    </div>
+    <div id="ans"></div>
+    <div class="fl" id="fl"></div>
+    <div class="tiles" id="tiles"></div>
+  </div>
+</main>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/scene.js"></script>
+<script>
+(function () {
+  const { $, $$, esc } = U, I = U.icon;
+  U.topbar({ search: false });
+  U.mockNav();
+
+  const me = Z.me();
+  $('#hello').textContent = `Good evening, ${me.name.split(' ')[0]} · Thu 19 Nov`;
+  $('#askIcon').innerHTML = I('sparkles');
+  if (!/Mac|iPhone|iPad/.test(navigator.platform)) $('#kbd').textContent = 'Ctrl K';
+  U.$$('#view button')[0].innerHTML = I('layout-grid', 'sm');
+  U.$$('#view button')[1].innerHTML = I('list', 'sm');
+
+  const P = Z.projects;
+  const byP = (id) => P.find((p) => p.id === id);
+  const CITIES = [...new Set(P.map((p) => p.city))];
+  const STATUS = [['attention', 'Needs attention'], ['delayed', 'Delayed'], ['at-risk', 'At risk'], ['on-track', 'On track'], ['processing', 'Processing']];
+  const COL = { 'on-track': 'var(--status-completed)', 'at-risk': 'var(--status-in-progress)', delayed: 'var(--status-delayed)', processing: 'var(--accent-cyan)' };
+  const short = (p) => (p.name.includes('·') ? p.name.split('·').pop().trim() : p.name.split(' ')[0]).replace(/^Phase /, 'Ph ');
+
+  /* Filter state: client, region, project, status chip, metric popover, Ask answer */
+  const F = { client: null, city: null, project: null, status: null, metric: null, ask: null };
+  const M = Z.portfolio();
+  const match = (p) => (!F.client || p.client === F.client) && (!F.city || p.city === F.city) && (!F.project || p.id === F.project)
+    && (!F.status || (F.status === 'attention' ? p.attention > 0 : p.status === F.status))
+    && (!F.metric || M[F.metric].list.includes(p)) && (!F.ask || F.ask.includes(p.id));
+  const anyFilter = () => Object.values(F).some((v) => v != null);
+
+  function openProject(p) {
+    if (p.status === 'processing') location.href = 'processing.html?p=metro';
+    else if (p.id === 'tower-a') location.href = Z.wsUrl();
+    else { U.toast(`In this mockup only Tower A has a model. Opening Tower A.`, { icon: 'info' }); setTimeout(() => (location.href = Z.wsUrl()), 900); }
+  }
+
+  /* ------------------------------------------------ Left panel: client skyline */
+  function renderPanel() {
+    const cl = F.client && Z.clients.find((c) => c.id === F.client);
+    const pr = F.project && byP(F.project);
+    const seg = (key, label, val) => `<button data-scope="${key}" class="${val ? 'set' : ''}" title="${esc(val || label)}"><span>${esc(val || label)}</span>${I('chevron-down', 'sm')}</button>`;
+    $('#pf').innerHTML = `<div class="pf-top">
+        <div class="scope">${seg('client', 'Client', cl && cl.name)}<span class="sep">›</span>${seg('city', 'Region', F.city)}<span class="sep">›</span>${seg('project', 'Project', pr && short(pr))}</div>
+        <button class="allorg ${anyFilter() ? '' : 'on'}" data-all>${I('layers', 'sm')}<span>All organisations</span><b class="num">${P.length}</b></button>
+      </div>
+      <div class="scroll"><div class="label" style="margin:6px 2px 8px">Client portfolios</div>
+        ${Z.clients.map((c) => {
+          const list = P.filter((p) => p.client === c.id).sort((a, b) => a.levels - b.levels || a.id.localeCompare(b.id));
+          const att = list.filter((p) => p.attention > 0).length;
+          return `<div class="cl ${F.client === c.id ? 'on' : ''}" data-cl="${c.id}">
+            <button class="cl-h" data-cln="${c.id}"><span class="nm">${esc(c.name)}</span><span class="faint small num">${list.length} BIM</span></button>
+            ${att ? `<div class="att"><i class="dot s-in-progress"></i>${att} need${att === 1 ? 's' : ''} you</div>` : `<div class="att"><i class="dot s-completed"></i>All on track</div>`}
+            <div class="sky">${list.map((p) => `<div class="bk ${p.status === 'processing' ? 'proc' : ''} ${F.project === p.id ? 'sel' : ''}" data-bk="${p.id}" style="height:${10 + p.levels * 7}px;--c:${COL[p.status]}" title="${esc(p.name)} · ${p.status === 'processing' ? 'processing' : p.pct + '% built'}">${p.status === 'processing' ? '' : `<i style="height:${Math.max(3, p.pct)}%"></i>`}</div>`).join('')}</div>
+            <div class="sky-l">${list.map((p) => `<span>${esc(short(p))}</span>`).join('')}</div>
+          </div>`;
+        }).join('')}
+        <div class="legend">Block height = levels · fill = % built · colour = status. Hover to find the tile; click to filter.</div>
+      </div>
+      <div class="pf-f">
+        <div class="label">Location</div>
+        <div class="row wrap">${CITIES.map((c) => `<button class="chip sm ${F.city === c ? 'on' : ''}" data-city="${c}">${c}</button>`).join('')}</div>
+        <div class="label" style="margin-top:10px">Status</div>
+        <div class="row wrap">${STATUS.map(([k, l]) => `<button class="chip sm ${F.status === k ? 'on' : ''}" data-st="${k}">${k === 'attention' ? '' : `<i class="dot" style="--c:${COL[k]}"></i>`}${l}</button>`).join('')}</div>
+      </div>`;
+    const root = $('#pf');
+    $('[data-all]', root).onclick = clearAll;
+    $$('[data-cln]', root).forEach((b) => (b.onclick = () => { F.client = F.client === b.dataset.cln ? null : b.dataset.cln; F.project = null; apply(); }));
+    $$('[data-bk]', root).forEach((b) => {
+      const id = b.dataset.bk;
+      b.onmouseenter = () => liftTile(id, true);
+      b.onmouseleave = () => liftTile(id, false);
+      b.onclick = () => { F.project = F.project === id ? null : id; if (F.project) F.client = byP(id).client; apply(); };
+    });
+    $$('[data-city]', root).forEach((b) => (b.onclick = () => { F.city = F.city === b.dataset.city ? null : b.dataset.city; apply(); }));
+    $$('[data-st]', root).forEach((b) => (b.onclick = () => { F.status = F.status === b.dataset.st ? null : b.dataset.st; apply(); }));
+    $$('[data-scope]', root).forEach((b) => (b.onclick = () => {
+      const k = b.dataset.scope;
+      if (k === 'client') U.menu(b, [{ label: 'All clients', on: !F.client, fn: () => { F.client = null; F.project = null; apply(); } }, 'sep', ...Z.clients.map((c) => ({ label: c.name, on: F.client === c.id, fn: () => { F.client = c.id; F.project = null; apply(); } }))], { align: 'left' });
+      else if (k === 'city') U.menu(b, [{ label: 'All regions', on: !F.city, fn: () => { F.city = null; apply(); } }, 'sep', ...CITIES.map((c) => ({ label: c, on: F.city === c, fn: () => { F.city = c; apply(); } }))], { align: 'left' });
+      else U.menu(b, [{ label: 'All projects', on: !F.project, fn: () => { F.project = null; apply(); } }, 'sep', ...P.filter((p) => (!F.client || p.client === F.client) && (!F.city || p.city === F.city)).map((p) => ({ label: p.name, on: F.project === p.id, fn: () => { F.project = p.id; F.client = p.client; apply(); } }))], { align: 'left' });
+    }));
+  }
+  function liftTile(id, on) { const t = $(`.tile[data-p="${id}"]`); if (t) t.classList.toggle('lift', on); }
+  function lightBlock(id, on) { const b = $(`[data-bk="${id}"]`); if (b) b.classList.toggle('hl', on); }
+
+  /* ------------------------------------------------ Metrics bar (always visible) */
+  const ORDER = ['attention', 'active', 'delayed', 'risk', 'rfis', 'idle'];
+  function renderMetrics() {
+    $('#metrics').innerHTML = ORDER.map((k) => {
+      const m = M[k];
+      const v = k === 'attention' ? `${m.list.length}<small>/${m.of}</small>` : m.sum != null ? m.sum : m.list.length;
+      return `<button class="metric ${k === 'attention' ? 'attn' : ''} ${F.metric === k ? 'on' : ''}" data-m="${k}">
+        <span class="k">${k === 'attention' ? '<i class="dot s-in-progress"></i>' : ''}${m.label}</span><span class="v num">${v}</span>
+        ${F.metric === k ? `<span class="clr" data-clr title="Clear">${I('x', 'sm')}</span>` : ''}</button>`;
+    }).join('');
+    $$('#metrics [data-m]').forEach((b) => (b.onclick = (e) => {
+      if (e.target.closest('[data-clr]')) { F.metric = null; apply(); return; }
+      metricPopover(b, b.dataset.m);
+    }));
+  }
+  function figure(k, p) {
+    if (k === 'rfis') return `${p.rfis} open`;
+    if (k === 'idle') return `${p.idle} idle`;
+    if (k === 'active') return `${p.pct}%`;
+    if (p.days < 0) return `${-p.days} days late`;
+    return p.days > 0 ? `${p.days} days ahead` : 'On track';
+  }
+  function metricPopover(anchor, k) {
+    const m = M[k];
+    const list = m.list.slice().sort((a, b) => (m.key ? b[m.key] - a[m.key] : a.days - b.days));
+    const intro = { attention: `${m.list.length} of ${m.of} projects need you today`, active: `${m.list.length} projects on site`, delayed: 'Behind the baseline programme', risk: 'Forecast to slip unless something changes', rfis: `${m.sum} open RFIs across ${m.list.length} projects`, idle: `${m.sum} workers idle right now` }[k];
+    const items = [{ header: intro }];
+    list.forEach((p) => items.push({ html: `<button class="mrow" data-go="${p.id}"><span class="t"><i class="dot" style="--c:${COL[p.status]}"></i><b>${esc(p.name)}</b><span class="faint small num">${esc(figure(k, p))}</span></span><span class="s">${esc(p.line)}</span></button>` }));
+    items.push('sep', { icon: 'filter', label: F.metric === k ? 'Show all projects' : `Show only these ${list.length}`, fn: () => { F.metric = F.metric === k ? null : k; apply(); } });
+    const menu = U.menu(anchor, items, { align: 'left' });
+    menu.style.minWidth = '360px';
+    $$('[data-go]', menu).forEach((b) => (b.onclick = () => { U.closeMenu(); openProject(byP(b.dataset.go)); }));
+  }
+
+  /* ------------------------------------------------ Ask Zentri / jump (⌘K) */
+  const inp = $('#askIn');
+  function suggest() {
+    const q = inp.value.trim().toLowerCase();
+    if (!q) { U.closeMenu(); return; }
+    const projects = P.filter((p) => (p.name + ' ' + p.city).toLowerCase().includes(q)).slice(0, 5);
+    const clients = Z.clients.filter((c) => c.name.toLowerCase().includes(q));
+    const items = [];
+    if (projects.length) items.push({ header: 'Jump to model' }, ...projects.map((p) => ({ icon: 'cuboid', label: p.name, hint: p.city, fn: () => openProject(p) })));
+    if (clients.length) items.push({ header: 'Client portfolio' }, ...clients.map((c) => ({ icon: 'building-2', label: c.name, fn: () => { inp.value = ''; F.client = c.id; F.project = null; apply(); } })));
+    if (items.length) items.push('sep');
+    items.push({ icon: 'sparkles', label: `Ask Zentri: “${inp.value.trim()}”`, fn: () => ask(inp.value) });
+    const m = U.menu($('#askz'), items, { align: 'left' });
+    m.style.width = $('#askz').offsetWidth + 'px';
+  }
+  function ask(raw) {
+    const t = String(raw || '').toLowerCase().trim();
+    if (!t) return;
+    inp.value = '';
+    inp.blur();
+    U.closeMenu();
+    const ids = (list) => list.map((p) => p.id);
+    let r;
+    const city = CITIES.find((c) => t.includes(c.toLowerCase()));
+    const client = Z.clients.find((c) => t.includes(c.name.toLowerCase().split(' ')[0]));
+    if (/(delay|behind|late|slip|risk|attention|need)/.test(t)) {
+      const L = P.filter((p) => p.status === 'delayed' || p.status === 'at-risk').sort((a, b) => a.days - b.days);
+      r = { ids: ids(L), html: `<b>${L.filter((p) => p.status === 'delayed').length} delayed, ${L.filter((p) => p.status === 'at-risk').length} at risk.</b><ul>${L.map((p) => `<li>${esc(p.name)}: ${esc(p.line.toLowerCase())}</li>`).join('')}</ul>` };
+    } else if (/rfi|clarif/.test(t)) {
+      const L = P.filter((p) => p.rfis > 0).sort((a, b) => b.rfis - a.rfis);
+      r = { ids: ids(L), html: `<b>${M.rfis.sum} open RFIs.</b> Most are on ${esc(L[0].name)} (${L[0].rfis}), then ${esc(L[1].name)} (${L[1].rfis}).` };
+    } else if (/(idle|labour|labor|crew|worker)/.test(t)) {
+      const L = P.filter((p) => p.idle > 0).sort((a, b) => b.idle - a.idle);
+      r = { ids: ids(L), html: `<b>${M.idle.sum} workers idle right now</b> across ${L.length} sites. Largest: ${esc(L[0].name)} (${L[0].idle}).` };
+    } else if (/(rebar|steel|material|stock|short|cement|concrete)/.test(t)) {
+      r = { ids: ['clubhouse', 'tower-a'], html: '<b>2 sites face a rebar shortage.</b><ul><li>Clubhouse & Podium: runs short in 4 days</li><li>Tower A: 18 t short from 24 Nov, PO not raised</li></ul>' };
+    } else if (/(track|ahead|fine|good)/.test(t)) {
+      const L = P.filter((p) => p.status === 'on-track');
+      r = { ids: ids(L), html: `<b>${L.length} projects are on track or ahead.</b> Lakeview Villas · Phase 1 leads at ${byP('lakeview').days} days ahead.` };
+    } else if (city) {
+      F.city = city; apply(); return;
+    } else if (client) {
+      F.client = client.id; apply(); return;
+    } else {
+      r = { ids: null, html: 'I can answer portfolio questions or open a model. Try: <b>which projects are behind?</b>, <b>open RFIs</b>, <b>idle labour</b>, or type a project name.' };
+    }
+    F.ask = r.ids;
+    $('#ans').innerHTML = `<div class="ans-p glass anim-in"><span class="spark">${I('sparkles')}</span><div class="grow">${r.html}</div><button class="icon-btn sm" data-x title="Close">${I('x', 'sm')}</button></div>`;
+    $('#ans [data-x]').onclick = () => { $('#ans').innerHTML = ''; F.ask = null; apply(); };
+    apply();
+  }
+  inp.addEventListener('input', suggest);
+  inp.addEventListener('focus', suggest);
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const q = inp.value.trim().toLowerCase();
+      const hit = P.filter((p) => p.name.toLowerCase().includes(q));
+      if (q && hit.length === 1) openProject(hit[0]); else ask(inp.value);
+    } else if (e.key === 'Escape') { inp.value = ''; U.closeMenu(); inp.blur(); }
+  });
+  document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); inp.focus(); } });
+
+  /* ------------------------------------------------ Tiles */
+  function miniModel(p) {
+    const els = [], n = p.levels, bx = p.bays || 3, bz = 2, H = 3.2;
+    const total = n * (bx + 1) * (bz + 1) + n * bx * bz;
+    const done = Math.round((p.pct / 100) * total);
+    for (let l = 0; l < n; l++) {
+      for (let z = 0; z <= bz; z++) for (let x = 0; x <= bx; x++) els.push({ id: `${p.id}-c${l}-${x}-${z}`, level: l, box: [x * 6 - 0.3, l * H, z * 6 - 0.3, x * 6 + 0.3, l * H + 3, z * 6 + 0.3] });
+      for (let z = 0; z < bz; z++) for (let x = 0; x < bx; x++) els.push({ id: `${p.id}-s${l}-${x}-${z}`, level: l, box: [x * 6, l * H + 3, z * 6, (x + 1) * 6, (l + 1) * H, (z + 1) * 6] });
+    }
+    els.forEach((e, i) => {
+      e.c = [(e.box[0] + e.box[3]) / 2, (e.box[1] + e.box[4]) / 2, (e.box[2] + e.box[5]) / 2];
+      if (p.status === 'processing') { e.status = 'not-started'; return; }
+      if (i < done) e.status = 'completed';
+      else if (i < done + 10) e.status = p.status === 'delayed' ? (i % 3 ? 'delayed' : 'in-progress') : p.status === 'at-risk' ? (i % 4 ? 'in-progress' : 'delayed') : 'in-progress';
+      else e.status = 'not-started';
+    });
+    return els;
+  }
+  const statusChip = (p) => {
+    const m = { delayed: ['delayed', `${-p.days} days behind`], 'at-risk': ['in-progress', `At risk · ${-p.days} days`], 'on-track': ['completed', p.days > 0 ? `${p.days} day${p.days > 1 ? 's' : ''} ahead` : 'On track'], processing: ['qa', 'Processing'] }[p.status];
+    return U.status(m[0], m[1]);
+  };
+  const order = P.slice().sort((a, b) => b.attention - a.attention || a.days - b.days);
+  function buildTiles() {
+    const host = $('#tiles');
+    host.innerHTML = `<a class="tile glass new" href="new-project.html"><span class="plus">${I('plus', 'lg')}</span><b>New project</b><span class="faint small">Name, location, dates and IFC.<br>Everything else is read from the model.</span></a>` +
+      order.map((p) => `<div class="tile glass" data-p="${p.id}">
+        ${p.attention > 0 ? `<span class="needs"><i class="dot s-in-progress"></i>Needs you</span>` : ''}
+        <div class="mdl"><canvas></canvas></div>
+        <div class="body">
+          <div class="row between" style="align-items:flex-start"><div class="grow"><div class="name">${esc(p.name)}</div><div class="faint small">${esc(Z.clientOf(p).name)} · ${esc(p.city)}</div></div>
+            ${p.status === 'processing' ? '' : U.ring(p.pct, { size: 44, stroke: 4, planned: p.planned, text: p.pct + '%', fs: 10 })}</div>
+          ${p.status === 'processing' ? `<div class="bar" style="--c:var(--accent-cyan)"><i style="width:${p.pct}%"></i></div>` : ''}
+          <div class="row between small">${statusChip(p)}<span class="avatars"><span class="avatar sm">PM</span><span class="avatar sm" style="background:#7c8b9e">SM</span><span class="avatar sm" style="background:#9aa3ad">BI</span></span></div>
+          <div class="muted small">${esc(p.line)}</div>
+        </div></div>`).join('');
+    $$('.tile[data-p]', host).forEach((t) => {
+      const p = byP(t.dataset.p);
+      const els = p.id === 'tower-a' ? Z.elements : miniModel(p);
+      const sc = new ZScene(U.$('canvas', t), { elements: els, interactive: false, grid: false, gridLabels: false });
+      if (p.status === 'processing') sc.style = (e) => (e.level < 3 ? { wire: true } : { hidden: true });
+      sc.fit(null, { instant: true, k: 0.92, pitch: 0.5 });
+      t.onmouseenter = () => { sc.o.autoOrbit = true; sc.lastInteract = -1e9; sc.request(); lightBlock(p.id, true); };
+      t.onmouseleave = () => { sc.o.autoOrbit = false; lightBlock(p.id, false); };
+      t.onclick = () => openProject(p);
+    });
+  }
+
+  /* ------------------------------------------------ Apply filters */
+  function renderFilterLine() {
+    const shown = P.filter(match).length;
+    if (!anyFilter()) { $('#fl').innerHTML = ''; return; }
+    const tags = [];
+    if (F.client) tags.push(Z.clients.find((c) => c.id === F.client).name);
+    if (F.city) tags.push(F.city);
+    if (F.project) tags.push(byP(F.project).name);
+    if (F.status) tags.push(STATUS.find((s) => s[0] === F.status)[1]);
+    if (F.metric) tags.push(M[F.metric].label);
+    if (F.ask) tags.push('Ask Zentri answer');
+    $('#fl').innerHTML = `<span>Showing <b class="num">${shown}</b> of ${P.length}</span>${tags.map((t) => `<span class="chip sm">${esc(t)}</span>`).join('')}<button class="lnk" data-clear>Clear</button>`;
+    $('#fl [data-clear]').onclick = clearAll;
+  }
+  function clearAll() { Object.keys(F).forEach((k) => (F[k] = null)); $('#ans').innerHTML = ''; apply(); }
+  function apply() {
+    $$('.tile[data-p]').forEach((t) => t.classList.toggle('hide', !match(byP(t.dataset.p))));
+    renderPanel();
+    renderMetrics();
+    renderFilterLine();
+  }
+
+  $$('#view button').forEach((b) => (b.onclick = () => { if (b.dataset.v === 'list') U.toast('List view: the same tiles as rows (not drawn in this mockup)', { icon: 'list' }); }));
+
+  buildTiles();
+  apply();
+
+  const bg = new ZScene($('#bgc'), { elements: Z.elements, interactive: false, autoOrbit: true, gridLabels: false });
+  bg.fit(null, { instant: true, k: 0.75 });
+  bg.lastInteract = -1e9;
+})();
+</script>
+</body>
+</html>

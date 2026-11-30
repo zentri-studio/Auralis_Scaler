@@ -1,0 +1,26 @@
+/* Zentri Bolo · voice states for the Command Space orb and answer card. */
+.cspace .orb { transition: transform 0.15s ease, box-shadow 0.2s ease; }
+.cspace .orb:active { transform: scale(0.96); }
+.cspace .orb.listening { background: var(--status-delayed); box-shadow: 0 10px 44px color-mix(in srgb, var(--status-delayed) 40%, transparent); }
+.cspace .orb.vb-busy { opacity: 0.85; cursor: progress; }
+.cspace .orb.vb-busy::before { opacity: 1; border-style: dashed; animation: vb-spin 1.4s linear infinite; }
+.cspace .orb.vb-speaking::before { opacity: 1; border-color: color-mix(in srgb, var(--status-completed) 70%, transparent); animation: pulse 0.9s ease-in-out infinite; }
+@keyframes vb-spin { to { transform: rotate(360deg); } }
+
+.vb-wave i { height: 3px; animation: none; transition: height 0.08s linear; }
+.vb-wave.vb-auto i { animation: wave 0.9s ease-in-out infinite; } /* browser speech: no level meter, so pulse */
+.vb-langs { justify-content: center; gap: 6px; margin-top: -6px; }
+.vb-lang { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 0.78em; vertical-align: 1px;
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent); color: var(--text-2); }
+.vb-dots { display: inline-flex; gap: 3px; vertical-align: middle; }
+.vb-dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.35; animation: vb-dot 1s ease-in-out infinite; }
+.vb-dots i:nth-child(2) { animation-delay: 0.15s; } .vb-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes vb-dot { 50% { opacity: 1; transform: translateY(-2px); } }
+
+.ans .vb-native { font-size: 1.06em; line-height: 1.45; color: var(--text-1); }
+
+/* Voice-drafted DPR */
+.vb-dpr-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.vb-dpr ul { margin: 6px 0 12px; padding-left: 18px; }
+.vb-dpr .summary { margin: 0 0 12px; line-height: 1.5; }
+.vb-transcript { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--text-1) 5%, transparent); font-style: italic; }

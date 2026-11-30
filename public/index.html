@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zentri · UI mockups v2 · Screen map</title>
+<link rel="stylesheet" href="assets/css/zentri.css">
+<script src="assets/js/theme.js"></script>
+<style>
+  .hero { padding: var(--s8); display: grid; grid-template-columns: 1.4fr 1fr; gap: var(--s8); align-items: center; }
+  .hero h1 { font-size: 2.2em; margin-bottom: 10px; }
+  .areas { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s4); margin-top: var(--s6); }
+  .area { padding: var(--s5); }
+  .area h3 { margin-bottom: 4px; }
+  .area p { font-size: 0.86em; color: var(--text-2); margin-bottom: 12px; min-height: 2.6em; }
+  .area a { display: flex; gap: 10px; align-items: baseline; padding: 7px 8px; border-radius: 9px; font-size: 0.92em; }
+  .area a:hover { background: var(--hover); }
+  .area a b { width: 42px; flex: none; color: var(--text-3); font-weight: 500; font-size: 0.86em; }
+  .tips { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s4); margin-top: var(--s6); }
+  .tip { padding: var(--s5); font-size: 0.9em; }
+  .tip h4 { margin-bottom: 6px; }
+  .tip ul { margin: 0; padding-left: 18px; color: var(--text-2); }
+  .bg canvas { opacity: 0.55; }
+  @media (max-width: 1000px) { .areas { grid-template-columns: 1fr 1fr; } .hero, .tips { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body class="scroll">
+<div class="scene bg"><canvas id="bgc"></canvas></div>
+<div style="position:relative;z-index:2;max-width:1240px;margin:0 auto;padding:40px 24px 60px">
+  <div class="hero glass">
+    <div>
+      <div class="label" style="margin-bottom:10px">Zentri · UI mockups v2 · clickable</div>
+      <h1>BIM-centric project management, as a real flow</h1>
+      <p class="muted">These pages follow <b>SCREEN_PLAN_v2.md</b>: four areas, frosted-glass panels, information on demand, and three concepts for the Operation area. Everything is linked: start at the projects home and click through, or jump to any screen below.</p>
+      <div class="row wrap" style="margin-top:18px">
+        <a class="btn primary" href="projects.html" id="start">Start the flow <span id="startIcon"></span></a>
+        <a class="btn" href="workspace-a.html">Open the workspace</a>
+        <button class="btn ghost" id="reset">Reset demo data</button>
+      </div>
+    </div>
+    <div class="col" style="gap:10px">
+      <div class="label">View as</div>
+      <div class="seg" id="roleSeg"><button data-r="PM">Project Manager</button><button data-r="SM">Site Manager</button></div>
+      <p class="small muted">Role changes the default workspace layout (PM → Time Lens, SM → Command Space) and the one-tap presets.</p>
+      <div class="label" style="margin-top:6px">Appearance</div>
+      <div class="seg" id="modeSeg"><button data-m="light">Light matte</button><button data-m="dark">Dark smoked</button></div>
+      <p class="small muted">Edit colours, glass, fonts and radius in <a href="settings-theme.html" style="text-decoration:underline">Settings › Theme & branding</a>. Every page reads the same tokens.</p>
+    </div>
+  </div>
+
+  <div class="areas" id="areas"></div>
+
+  <div class="tips">
+    <div class="tip glass"><h4>In the 3D model</h4><ul><li>Drag to orbit, right-drag to pan, scroll to zoom</li><li>Click an element for its spatial card</li><li>Shift-click to select several (bulk actions)</li><li>Press <span class="kbd">/</span> to ask, <span class="kbd">Esc</span> to close</li></ul></div>
+    <div class="tip glass"><h4>Things to try</h4><ul><li>Workspace → mic button, or type “Level 3 east brickwork 80% done”</li><li>Click C-14 on Level 4 → tick the checklist ring</li><li>Time Lens → drag the cursor into the future</li><li>Left toolbar paint bucket → status colours on/off · right toolbar → section, measure, markup</li><li>Capture → set context with QR, take photos, review</li></ul></div>
+    <div class="tip glass"><h4>About this mockup</h4><ul><li>One illustrative sample project (Riverside Residences · Tower A, G+6)</li><li>AI answers are simulated with fixed rules</li><li>Your changes stay in this browser only (Reset demo data clears them)</li><li>The <b>Screens</b> button bottom-left jumps anywhere</li></ul></div>
+  </div>
+</div>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/scene.js"></script>
+<script>
+  const blurb = {
+    '1 · Intro': 'Pick a project, see what needs attention, create one.',
+    '2 · Operation': 'BIM ops, project management (incl. ERP) and AI, all over the model.',
+    '3 · Automated workflow': 'Capture with context, AI proposes, a human confirms.',
+    '4 · Settings': 'Generic organisation settings, templates and theme.',
+  };
+  document.getElementById('startIcon').innerHTML = U.icon('arrow-right', 'sm');
+  document.getElementById('areas').innerHTML = U.SCREENS.map((g) => `<div class="area glass"><h3>${g.area}</h3><p>${blurb[g.area]}</p>${g.items.map(([id, n, h]) => `<a href="${U.resolve(h)}"><b>${id || '—'}</b><span>${U.esc(n)}</span></a>`).join('')}</div>`).join('');
+  const rs = document.getElementById('roleSeg'), ms = document.getElementById('modeSeg');
+  const syncSeg = () => { U.$$('[data-r]', rs).forEach((b) => b.classList.toggle('on', b.dataset.r === Z.role())); U.$$('[data-m]', ms).forEach((b) => b.classList.toggle('on', b.dataset.m === ZTheme.mode())); };
+  U.$$('[data-r]', rs).forEach((b) => (b.onclick = () => { Z.setRole(b.dataset.r); Z.setConcept(Z.ROLE_LAYOUT[b.dataset.r]); location.reload(); }));
+  U.$$('[data-m]', ms).forEach((b) => (b.onclick = () => { ZTheme.setUserMode(b.dataset.m); syncSeg(); }));
+  syncSeg();
+  document.getElementById('reset').onclick = () => { Z.resetDemo(); sessionStorage.clear(); ZTheme.apply(); U.toast('Demo data cleared'); setTimeout(() => location.reload(), 700); };
+  const sc = new ZScene(document.getElementById('bgc'), { elements: Z.elements, interactive: false, autoOrbit: true, gridLabels: false });
+  sc.fit(null, { instant: true, k: 0.9 });
+  sc.cam.target[0] += 8;
+  sc.lastInteract = -1e9;
+</script>
+</body>
+</html>

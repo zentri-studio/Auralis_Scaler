@@ -1,0 +1,20 @@
+# docker compose up → http://localhost:5173 (open it in Google Chrome for voice).
+# Port 5173 busy? PORT=8080 docker compose up → http://localhost:8080
+# Keys are optional: put them in a .env file next to this one. Without them the app still opens,
+# and any feature that needs a key shows "Key not set".
+name: zentri-bolo
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${PORT:-5173}:5173"
+    environment:
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      LLM: ${LLM:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GEMINI_THINKING: ${GEMINI_THINKING:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-}
+      CLAUDE_EFFORT: ${CLAUDE_EFFORT:-}
+      TTS_SPEAKER: ${TTS_SPEAKER:-}

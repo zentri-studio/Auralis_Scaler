@@ -1,0 +1,16 @@
+{
+  "name": "zentri-bolo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Zentri Bolo: voice-first site progress prototype (Scaler x Wispr hackathon)",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=21.7"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0"
+  }
+}

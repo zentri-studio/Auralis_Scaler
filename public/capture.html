@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zentri · Capture</title>
+<link rel="stylesheet" href="assets/css/zentri.css">
+<link rel="stylesheet" href="assets/css/workspace.css">
+<script src="assets/js/theme.js"></script>
+<style>
+  .cap { position: fixed; left: 24px; top: 76px; bottom: 20px; width: min(560px, calc(100vw - 48px)); z-index: 20; display: flex; flex-direction: column; overflow: hidden; }
+  .cap .hd { padding: 16px 18px 10px; display: flex; align-items: center; gap: 10px; }
+  .cap .bd { flex: 1; overflow-y: auto; padding: 0 18px 14px; }
+  .cap .ft { padding: 12px 18px 16px; border-top: 1px solid var(--hairline); display: flex; align-items: center; gap: 10px; }
+  .methods { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .method { padding: 14px; border-radius: 14px; border: 1px solid var(--border-color); background: rgb(var(--glass-tint) / 0.45); text-align: left; display: flex; flex-direction: column; gap: 6px; transition: background 0.15s; }
+  .method:hover, .method.on { background: var(--hover); }
+  .method .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--color-primary); color: var(--on-primary); }
+  .vf { position: relative; border-radius: 14px; overflow: hidden; aspect-ratio: 4 / 3; background: #1b1f26; margin-top: 10px; }
+  .vf .ov { position: absolute; inset: 0; pointer-events: none; }
+  .vf .meta { position: absolute; left: 10px; top: 10px; font-size: 0.75em; color: #fff; background: rgba(0, 0, 0, 0.45); padding: 3px 8px; border-radius: 6px; }
+  .vf .box { position: absolute; border: 2px solid; border-radius: 4px; }
+  .vf .box span { position: absolute; left: -2px; top: -22px; font-size: 0.72em; padding: 2px 6px; border-radius: 4px; color: #fff; white-space: nowrap; }
+  .vf .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .vf .flash.go { animation: flash 0.35s ease; }
+  @keyframes flash { 0% { opacity: 0.9; } 100% { opacity: 0; } }
+  .qrframe { position: absolute; left: 50%; top: 50%; width: 46%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 12px; }
+  .qrframe::after { content: ""; position: absolute; left: 6%; right: 6%; height: 2px; background: var(--accent-cyan); top: 10%; animation: scanl 1.2s ease-in-out infinite alternate; box-shadow: 0 0 10px var(--accent-cyan); }
+  @keyframes scanl { to { top: 88%; } }
+  .rec { position: absolute; right: 12px; top: 12px; color: #fff; font-size: 0.75em; display: flex; align-items: center; gap: 6px; }
+  .rec i { width: 9px; height: 9px; border-radius: 50%; background: #F43F5E; animation: blink 1s infinite; }
+  .thumbs { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; }
+  .thumbs .th { width: 74px; height: 56px; border-radius: 8px; overflow: hidden; flex: none; border: 2px solid transparent; cursor: pointer; }
+  .thumbs .th.on { border-color: var(--accent-cyan); }
+  .shutter { width: 62px; height: 62px; border-radius: 50%; border: 4px solid var(--text-1); display: grid; place-items: center; }
+  .shutter i { width: 46px; height: 46px; border-radius: 50%; background: var(--text-1); display: block; }
+  .ctxchip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--color-primary); color: var(--on-primary); font-weight: 500; }
+  .read { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--hairline); }
+  .read.rej { opacity: 0.45; }
+  .read .src { width: 82px; flex: none; color: var(--text-3); font-size: 0.8em; }
+  .conf { width: 54px; flex: none; text-align: right; }
+  .q { padding: 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--accent-cyan) 40%, transparent); background: color-mix(in srgb, var(--accent-cyan) 6%, transparent); margin-top: 12px; }
+  .paper { background: #f7f5ef; color: #222; border-radius: 10px; padding: 14px; font-family: "Segoe Print", "Comic Sans MS", cursive; font-size: 0.85em; transform: rotate(-1deg); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15); }
+  .paper table { width: 100%; border-collapse: collapse; }
+  .paper td { border: 1px solid #b9b3a5; padding: 4px 6px; }
+  td.low input { background: color-mix(in srgb, var(--status-in-progress) 18%, transparent); border-color: var(--status-in-progress); }
+  .cell { width: 64px; height: 30px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--border-color); background: transparent; }
+</style>
+</head>
+<body class="ws">
+<div class="scene"><canvas id="cv"></canvas><div class="overlay" id="ov"><svg id="lead"></svg></div></div>
+<section class="cap glass" id="cap"></section>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/scene.js"></script>
+<script>
+(function () {
+  const { $, $$, esc } = U, I = U.icon;
+  const byId = (id) => Z.byId[id];
+  U.topbar({ title: 'Capture', search: false });
+  U.mockNav();
+  const mode = U.params.get('mode') || 'context';
+  const fromBaseline = U.params.get('from') === 'baseline';
+  const backHref = fromBaseline ? 'baseline.html' : Z.wsUrl();
+  const S = { step: 1, ctx: null, photos: [], cur: 0, rows: [], details: [], q: null, method: null, analysing: false, describe: '' };
+
+  /* ---------------- scene ---------------- */
+  const sc = new ZScene($('#cv'), { elements: Z.elements, gridX: Z.GRID_X.map((t, i) => ({ t, v: i * 6 })), gridZ: Z.GRID_Z.map((t, i) => ({ t, v: i * 6 })) });
+  sc.fit(null, { instant: true, k: 1.0 });
+  sc.cam.target[0] -= 9;
+  const preview = () => { const m = {}; S.rows.filter((r) => r.on && r.ids && r.to).forEach((r) => r.ids.forEach((id) => (m[id] = r.to))); return m; };
+  sc.style = (e) => {
+    const p = preview();
+    if (p[e.id]) return { status: p[e.id].status };
+    if (mode === 'describe' || (mode === 'bulk' && fromBaseline)) return { glass: true };
+    return { status: e.status };
+  };
+  const tags = [];
+  function setTags(list) {
+    tags.forEach((t) => t.node.remove());
+    tags.length = 0;
+    list.forEach((t) => { const node = U.el(`<div class="t3 ${t.cls || ''}"><div class="glass">${t.html}</div></div>`); $('#ov').appendChild(node); tags.push(Object.assign({ node }, t)); });
+    sc.request();
+  }
+  const anchorOf = (ids) => { const bb = sc.bounds(ids.map(byId)); return [(bb[0] + bb[3]) / 2, bb[4] + 0.3, (bb[2] + bb[5]) / 2]; };
+  sc.on('render', () => {
+    let svg = '';
+    tags.forEach((t) => { const p = sc.project(t.anchor); if (!p) return; t.node.style.left = p.x + 'px'; t.node.style.top = p.y + 'px'; svg += `<circle cx="${p.x}" cy="${p.y}" r="2.5" class="anchor"/><line x1="${p.x}" y1="${p.y}" x2="${p.x}" y2="${p.y - 30}" class="leader"/>`; });
+    $('#lead').innerHTML = svg;
+  });
+  sc.on('click', (el) => {
+    if (!el) return;
+    if (S.step === 1 && mode === 'context') { setCtx(zoneCtx(el.level, el.zone), 'Tapped the model'); return; }
+    if (S.step === 3) {
+      const to = el.status === 'completed' ? { status: 'in-progress', pct: 50 } : { status: 'completed', pct: 100 };
+      S.rows.push({ on: true, src: 'Manual', label: `${el.label} · manual override`, ids: [el.id], from: { status: el.status, pct: el.pct }, to, conf: null, manual: true });
+      render();
+    }
+  });
+
+  /* ---------------- context ---------------- */
+  function zoneCtx(level, zone) {
+    const ids = Z.elements.filter((e) => e.level === level && e.zone === zone).map((e) => e.id);
+    return { key: `L${level}-${zone}`, label: `${Z.LEVELS[level]} · ${zone}`, ids, level, zone };
+  }
+  function ctxFromParam(v) {
+    if (!v) return null;
+    const m = v.match(/^L(\d)-(East|West)$/);
+    if (m) return zoneCtx(+m[1], m[2]);
+    const e = byId(v);
+    if (e) return { key: e.id, label: `${e.levelName} · ${e.name}`, ids: [e.id], level: e.level, zone: e.zone, el: e };
+    return null;
+  }
+  function setCtx(ctx, how) {
+    S.ctx = ctx;
+    S.ctxHow = how;
+    S.step = 2;
+    sc.setFocus(ctx.ids);
+    sc.fit(ctx.ids, { k: ctx.el ? 4 : 1.3 });
+    setTags([{ anchor: anchorOf(ctx.ids), html: `${I('map-pin', 'sm')}<b>${esc(ctx.label)}</b><span class="faint">${esc(how)}</span>` }]);
+    render();
+  }
+  const photoKind = () => { if (!S.ctx) return 'mixed'; if (S.ctx.el) return S.ctx.el.type === 'wall' ? 'walls' : S.ctx.el.type === 'slab' ? 'slab' : 'shutter'; return S.ctx.level === 3 ? 'walls' : 'mixed'; };
+
+  /* ---------------- proposals ---------------- */
+  const short = (ids) => { const n = ids.map((id) => byId(id).name.replace(/^(Column|Slab panel|Wall) /, '')); return n.length > 4 ? `${n.slice(0, 3).join(', ')} +${n.length - 3}` : n.join(', '); };
+  const typeName = { column: 'Columns', slab: 'Slab', wall: 'Walls' };
+  function itemsOf(e) {
+    const t = Z.templates[e.type];
+    const items = t.items.slice();
+    if (e.status === 'reopened') items.push({ name: 'Fire sealant', w: 10 });
+    const total = items.reduce((a, b) => a + b.w, 0);
+    let acc = 0, stop = false;
+    const ticks = items.map((it) => { if (!stop && acc + it.w <= (e.pct / 100) * total + 0.01) { acc += it.w; return true; } stop = true; return false; });
+    return { items, ticks, total };
+  }
+  function propose() {
+    const rows = [];
+    const ctx = S.ctx;
+    let conf = [92, 84, 78, 71, 66];
+    if (ctx.el) {
+      const e = ctx.el, { items, ticks, total } = itemsOf(e);
+      let k = ticks.indexOf(false);
+      if (k < 0) return rows;
+      if (items[k].qa && e.type === 'column') k++;
+      const nt = ticks.slice(); nt[k] = true;
+      const pct = Math.round((items.reduce((a, it, i) => a + (nt[i] ? it.w : 0), 0) / total) * 100);
+      rows.push({ on: true, src: 'Photo 1', label: `${e.name} · ${items[k].name} detected`, ids: [e.id], from: { status: e.status, pct: e.pct }, to: { status: pct >= 100 ? (Z.templates[e.type].requiresQA ? 'qa' : 'completed') : e.status === 'delayed' ? 'delayed' : 'in-progress', pct }, conf: conf[0], item: items[k].name, skipQA: items[k - 1] && items[k - 1].qa && !ticks[k - 1] ? items[k - 1].name : null });
+      return rows;
+    }
+    const groups = {};
+    ctx.ids.map(byId).filter((e) => ['in-progress', 'delayed', 'reopened'].includes(e.status)).forEach((e) => { const k = e.type + '|' + e.pct; (groups[k] = groups[k] || []).push(e); });
+    Object.values(groups).forEach((g, gi) => {
+      const e = g[0], { items, ticks, total } = itemsOf(e);
+      const k = ticks.indexOf(false);
+      if (k < 0) return;
+      const ids = g.map((x) => x.id);
+      if (items[k].qa) { rows.push({ on: false, info: true, src: `Photo ${gi + 1}`, label: `${typeName[e.type]} ${short(ids)} · ready for ${items[k].name.toLowerCase()}`, ids, note: 'Request QA inspection' }); return; }
+      const nt = ticks.slice(); nt[k] = true;
+      const pct = Math.round((items.reduce((a, it, i) => a + (nt[i] ? it.w : 0), 0) / total) * 100);
+      const to = { status: pct >= 100 ? (Z.templates[e.type].requiresQA ? 'qa' : 'completed') : e.status === 'delayed' ? 'delayed' : 'in-progress', pct };
+      rows.push({ on: true, src: `Photo ${(gi % Math.max(1, S.photos.length)) + 1}`, label: `${typeName[e.type]} ${short(ids)} · ${items[k].name}`, ids, from: { status: e.status, pct: e.pct }, to, conf: conf.shift() || 70, item: items[k].name });
+    });
+    return rows;
+  }
+  function describeRows(text) {
+    const t = text.toLowerCase();
+    const rows = [];
+    const ids = (f) => Z.elements.filter(f).map((e) => e.id);
+    if (/ground[^.]*complete|ground floor (is )?done/.test(t)) rows.push({ on: true, src: '“Ground floor complete”', label: 'Ground · all elements', ids: ids((e) => e.level === 0), from: { status: 'not-started', pct: 0 }, to: { status: 'completed', pct: 100 }, conf: 95 });
+    if (/level 1 columns (cast|done|complete)/.test(t)) rows.push({ on: true, src: '“Level 1 columns cast”', label: 'Level 1 · Columns', ids: ids((e) => e.level === 1 && e.type === 'column'), from: { status: 'not-started', pct: 0 }, to: { status: 'completed', pct: 100 }, conf: 93 });
+    if (/shuttering[^.]*east/.test(t)) rows.push({ on: true, src: '“shuttering done on the east half”', label: 'Level 1 · Slab east · shuttering', ids: ids((e) => e.level === 1 && e.type === 'slab' && e.zone === 'East'), from: { status: 'not-started', pct: 0 }, to: { status: 'in-progress', pct: 25 }, conf: 86 });
+    const rm = t.match(/reinforcement[^.\d]*(\d+)\s?%/);
+    if (rm) rows.push({ on: true, src: `“reinforcement about ${rm[1]}%”`, label: 'Level 1 · Slab east · rebar', ids: ids((e) => e.level === 1 && e.type === 'slab' && e.zone === 'East'), from: { status: 'not-started', pct: 0 }, to: { status: 'in-progress', pct: 37 }, conf: 74 });
+    if (/nothing above level 1/.test(t)) rows.push({ on: true, info: true, src: '“Nothing above Level 1”', label: 'Levels 2–6 stay Not started', ids: [], conf: 97 });
+    if (!rows.length) rows.push({ on: false, info: true, src: 'AI', label: 'I could not match that to the model. Try naming levels and trades.', ids: [] });
+    return rows;
+  }
+
+  /* ---------------- render ---------------- */
+  const photoBoxes = (kind) => kind === 'walls'
+    ? [{ x: 6, y: 18, w: 28, h: 52, c: '#10B981', t: 'Blockwork + lintels · 88%' }, { x: 66, y: 34, w: 28, h: 38, c: '#F59E0B', t: 'Chasing in progress · 77%' }]
+    : kind === 'slab' ? [{ x: 4, y: 12, w: 92, h: 12, c: '#F59E0B', t: 'Shuttering deck · 81%' }]
+      : kind === 'shutter' ? [{ x: 4, y: 20, w: 92, h: 42, c: '#F59E0B', t: 'Concrete poured · 79%' }]
+        : [{ x: 4, y: 20, w: 52, h: 42, c: '#10B981', t: 'Concrete poured · 92%' }, { x: 60, y: 14, w: 34, h: 48, c: '#F59E0B', t: 'Rebar · in progress · 84%' }];
+
+  function render() {
+    const cap = $('#cap');
+    let hd = '', bd = '', ft = '';
+    const close = `<a class="icon-btn sm" href="${backHref}" title="Close">${I('x', 'sm')}</a>`;
+    if (mode === 'doc') return renderDoc(cap);
+    if (mode === 'describe' && S.step < 3) {
+      hd = `<div class="grow"><div class="label">Describe the site</div><h3 style="margin-top:2px">Tell me what is built</h3></div>${close}`;
+      bd = `<p class="muted small">Type or speak. The model recolours as I read it. Nothing is saved until you confirm.</p>
+        <textarea class="input" id="desc" rows="5" style="margin-top:12px" placeholder="e.g. Ground floor complete. Level 1 columns cast, slab shuttering done on the east half, reinforcement about 50%. Nothing above Level 1.">${esc(S.describe)}</textarea>
+        <div class="row wrap" style="margin-top:8px"><button class="chip sm" id="sample">${I('sparkles', 'sm')} Use example</button><button class="chip sm" id="speak">${I('mic', 'sm')} Speak</button></div>`;
+      ft = `<span class="faint small grow">AI proposes, you confirm.</span><button class="btn primary" id="interpret">${I('sparkles', 'sm')} Read it</button>`;
+    } else if (mode === 'bulk' && S.step < 3) {
+      hd = `<div class="grow"><div class="label">Upload without context</div><h3 style="margin-top:2px">Drop recent site photos</h3></div>${close}`;
+      bd = `<p class="muted small">Without context the AI has to guess where each photo was taken, so confidence is lower and it will ask more questions. <a href="capture.html" style="text-decoration:underline">Set context first</a> for better matches.</p>
+        <div class="drop" id="drop" style="margin-top:12px;padding:30px;cursor:pointer">${I('upload', 'lg')}<div><b>Drop photos, scans or DPR sheets</b></div><div class="faint small">EXIF time and GPS are read automatically</div></div>
+        <div class="thumbs">${S.photos.map((p, i) => `<div class="th">${U.photo(p.kind, 'b' + i, { w: 160, h: 120 })}</div>`).join('')}</div>`;
+      ft = `<span class="faint small grow">${S.photos.length} photos</span><button class="btn primary" id="analyse" ${S.photos.length ? '' : 'disabled'}>${I('sparkles', 'sm')} Analyse</button>`;
+    } else if (S.step === 1) {
+      hd = `<div class="grow"><div class="label">Step 1 of 3 · context</div><h3 style="margin-top:2px">Where are you?</h3></div>${close}`;
+      bd = `<p class="muted small">Set the context first. The AI then matches every photo to elements in that area only.</p>
+        <div class="methods">
+          <button class="method ${S.method === 'tap' ? 'on' : ''}" data-m="tap"><span class="ic">${I('mouse-pointer-click')}</span><b>Tap</b><span class="faint small">Pick a work front, or tap the model</span></button>
+          <button class="method ${S.method === 'voice' ? 'on' : ''}" data-m="voice"><span class="ic">${I('mic')}</span><b>Say it</b><span class="faint small">“Level 3 east, brickwork”</span></button>
+          <button class="method ${S.method === 'qr' ? 'on' : ''}" data-m="qr"><span class="ic">${I('qr-code')}</span><b>Scan QR</b><span class="faint small">The placard posted at the zone</span></button>
+          <button class="method ${S.method === 'video' ? 'on' : ''}" data-m="video"><span class="ic">${I('video')}</span><b>Video cue</b><span class="faint small">Short sweep while saying where you are</span></button>
+        </div><div id="mbody" style="margin-top:12px"></div>`;
+      ft = `<a class="small muted" href="capture.html?mode=bulk${fromBaseline ? '&from=baseline' : ''}" style="text-decoration:underline">Upload without context</a><span class="grow"></span><a class="btn ghost" href="${backHref}">Cancel</a>`;
+    } else if (S.step === 2) {
+      const kind = photoKind();
+      const p = S.photos[S.cur];
+      hd = `<div class="grow"><div class="label">Step 2 of 3 · capture</div><div class="row" style="margin-top:6px"><span class="ctxchip">${I('map-pin', 'sm')}${esc(S.ctx.label)}</span><button class="btn sm ghost" id="chg">${I('pencil', 'sm')} Change</button></div></div>${close}`;
+      bd = `<div class="vf">${p ? U.photo(p.kind, p.seed) : U.photo(kind, 'live')}<div class="meta">${p ? `Photo ${S.cur + 1} · ${p.time} · GPS 17.44°N 78.35°E` : 'Live · ' + esc(S.ctx.label)}</div><div class="flash" id="flash"></div></div>
+        <div class="thumbs">${S.photos.map((ph, i) => `<div class="th ${i === S.cur ? 'on' : ''}" data-th="${i}">${U.photo(ph.kind, ph.seed, { w: 160, h: 120 })}</div>`).join('')}</div>
+        ${S.details.length ? `<div class="label" style="margin-top:12px">Your notes</div>${S.details.map((d) => `<div class="small" style="padding:4px 0">${I('audio-lines', 'sm')} “${esc(d)}”</div>`).join('')}` : ''}`;
+      ft = `<button class="icon-btn" id="mic" title="Add a spoken detail">${I('mic')}</button><span class="grow"></span><button class="shutter" id="shoot" title="Take photo"><i></i></button><span class="grow"></span>
+        <button class="btn primary" id="analyse" ${S.photos.length ? '' : 'disabled'}>Analyse ${S.photos.length || ''} ${I('chevron-right', 'sm')}</button>`;
+    } else {
+      const acc = S.rows.filter((r) => r.on && !r.info);
+      const kind = S.photos[S.cur] ? S.photos[S.cur].kind : photoKind();
+      hd = `<div class="grow"><div class="label">Step 3 of 3 · AI proposal</div><div class="row" style="margin-top:6px">${S.ctx ? `<span class="ctxchip">${I('map-pin', 'sm')}${esc(S.ctx.label)}</span>` : `<span class="chip sm">${mode === 'describe' ? 'From your description' : 'Location guessed by AI'}</span>`}</div></div>${close}`;
+      bd = S.analysing ? `<div style="padding:40px 0;text-align:center"><span class="typing"><i></i><i></i><i></i></span><p class="muted small" style="margin-top:10px">Matching ${S.photos.length || 'your words'} to ${S.ctx ? S.ctx.ids.length + ' elements in ' + esc(S.ctx.label) : 'the model'}…</p></div>` :
+        `${S.photos.length ? `<div class="vf" style="aspect-ratio:16/9">${U.photo(kind, (S.photos[S.cur] || {}).seed || 'a')}<div class="ov">${photoBoxes(kind).map((b) => `<div class="box" style="left:${b.x}%;top:${b.y}%;width:${b.w}%;height:${b.h}%;border-color:${b.c}"><span style="background:${b.c}">${b.t}</span></div>`).join('')}</div></div>` : ''}
+        <div class="label" style="margin:14px 0 4px">How I read it</div>
+        ${S.rows.map((r, i) => `<div class="read ${r.on || r.info ? '' : 'rej'}"><span class="src">${esc(r.src)}</span><div class="grow"><div class="small" style="font-weight:500">${esc(r.label)}</div>
+            <div class="faint tiny">${r.info ? esc(r.note || '') : `${r.ids.length} element${r.ids.length === 1 ? '' : 's'} · ${Z.STATUS[r.from.status]} ${r.from.pct}% → ${Z.STATUS[r.to.status]} ${r.to.pct}%`}${r.manual ? ' · manual override' : ''}</div></div>
+            ${r.conf ? `<span class="conf num small">${r.conf}%</span>` : '<span class="conf"></span>'}
+            ${r.info ? (r.note ? `<button class="btn sm" data-qa="${i}">${esc(r.note)}</button>` : '') : `<button class="icon-btn sm ${r.on ? 'on' : ''}" data-acc="${i}" title="Accept">${I('check', 'sm')}</button><button class="icon-btn sm" data-rej="${i}" title="Reject">${I('x', 'sm')}</button>`}</div>`).join('') || `<p class="muted small">No new work detected${S.ctx ? ' in ' + esc(S.ctx.label) : ''}.${S.ctx && S.ctx.key === 'L3-West' ? ' It is still blocked by RFI-014.' : ''}</p>`}
+        ${S.q ? `<div class="q"><div class="small" style="font-weight:500">${I('sparkles', 'sm')} ${esc(S.q.text)}</div><div class="row" style="margin-top:8px">${S.q.opts.map((o, i) => `<button class="chip sm" data-q="${i}">${o}</button>`).join('')}</div></div>` : ''}
+        <div class="cmd glass" style="margin-top:12px;min-height:44px;padding:4px 4px 4px 12px"><input id="more" placeholder="Add detail, e.g. “C-13 poured as well”"><button class="icon-btn sm" id="moreMic">${I('mic', 'sm')}</button></div>
+        <p class="faint tiny" style="margin-top:8px">Tap any element in the model to override it.</p>`;
+      ft = `<span class="faint small grow">Nothing is saved until you confirm.</span><button class="btn primary" id="review" ${acc.length && !S.analysing ? '' : 'disabled'}>Review ${acc.length} change${acc.length === 1 ? '' : 's'} ${I('chevron-right', 'sm')}</button>`;
+    }
+    cap.innerHTML = `<div class="hd">${hd}</div><div class="bd">${bd}</div><div class="ft">${ft}</div>`;
+    bind();
+  }
+
+  function methodBody(m) {
+    const mb = $('#mbody');
+    if (!mb) return;
+    if (m === 'tap') {
+      const fronts = [['L4-East', 'Level 4 · East', 'Columns east · slab shuttering'], ['L3-East', 'Level 3 · East', 'Walls east · blockwork'], ['L3-West', 'Level 3 · West', 'Walls west · blocked by RFI-014'], ['L4-West', 'Level 4 · West', 'Columns west · done']];
+      mb.innerHTML = `<div class="label" style="margin-bottom:6px">Today's work fronts</div>${fronts.map((f) => `<button class="lrow" style="width:100%;text-align:left" data-front="${f[0]}">${I('target', 'sm')}<span class="grow"><b class="small">${f[1]}</b><div class="faint tiny">${f[2]}</div></span>${I('chevron-right', 'sm')}</button>`).join('')}<p class="faint small" style="margin-top:6px">Or tap anywhere on the model.</p>`;
+      $$('[data-front]', mb).forEach((b) => (b.onclick = () => setCtx(ctxFromParam(b.dataset.front), 'Picked a work front')));
+    } else if (m === 'voice') {
+      mb.innerHTML = `<div class="row" style="gap:10px"><span class="orb listening">${I('mic')}</span><span id="vt" class="muted"><span class="wave"><i></i><i></i><i></i><i></i><i></i></span> Listening…</span></div>`;
+      (async () => { await U.sleep(800); const txt = 'Level 3 east, brickwork'; for (let i = 1; i <= txt.length; i++) { const v = $('#vt'); if (!v) return; v.innerHTML = `“${txt.slice(0, i)}”`; await U.sleep(35); } await U.sleep(400); if (S.method === 'voice' && S.step === 1) setCtx(zoneCtx(3, 'East'), 'Voice'); })();
+    } else if (m === 'qr') {
+      mb.innerHTML = `<div class="vf" style="aspect-ratio:16/10">${U.photo('mixed', 'qr')}<div class="qrframe"></div></div><p class="faint small" style="margin-top:6px">Point the camera at the zone placard.</p>`;
+      (async () => { await U.sleep(1600); if (S.method === 'qr' && S.step === 1) setCtx(zoneCtx(4, 'East'), 'QR placard'); })();
+    } else if (m === 'video') {
+      mb.innerHTML = `<div class="vf" style="aspect-ratio:16/10">${U.photo('mixed', 'vid')}<div class="rec"><i></i> REC 0:0<span id="sec">0</span></div></div><p class="faint small" style="margin-top:6px">Say where you are while you pan.</p>`;
+      (async () => { for (let s = 1; s <= 3; s++) { await U.sleep(600); const e = $('#sec'); if (e) e.textContent = s; } if (S.method === 'video' && S.step === 1) setCtx(zoneCtx(4, 'East'), 'Video cue · near grid D-3'); })();
+    }
+  }
+
+  async function analyse() {
+    S.step = 3;
+    S.analysing = true;
+    render();
+    await U.sleep(1300);
+    S.analysing = false;
+    if (mode === 'bulk') {
+      S.rows = [
+        { on: true, src: 'Photo 1', label: 'Level 2 walls (guessed) · plaster', ids: ['L2-WS3', 'L2-WS4'], from: { status: 'reopened', pct: 91 }, to: { status: 'reopened', pct: 91 }, conf: 61 },
+        { on: true, src: 'Photo 3', label: 'Level 4 east columns (guessed) · concrete pour', ids: ['L4-C08', 'L4-C09', 'L4-C10'], from: { status: 'in-progress', pct: 50 }, to: { status: 'in-progress', pct: 80 }, conf: 58 },
+      ];
+      if (fromBaseline) S.rows = [{ on: true, src: 'Photos 1–4', label: 'Ground to Level 2 · structure and walls complete (guessed)', ids: Z.elements.filter((e) => e.level <= 2).map((e) => e.id), from: { status: 'not-started', pct: 0 }, to: { status: 'completed', pct: 100 }, conf: 64 }, { on: true, src: 'Photos 5–6', label: 'Level 3 columns and slab complete (guessed)', ids: Z.elements.filter((e) => e.level === 3 && e.type !== 'wall').map((e) => e.id), from: { status: 'not-started', pct: 0 }, to: { status: 'completed', pct: 100 }, conf: 57 }];
+      S.q = { text: 'Photo 4: which level is this?', opts: ['Level 3', 'Level 4', 'Skip'] };
+    } else {
+      S.rows = propose();
+      const k = S.ctx && S.ctx.key;
+      S.q = k === 'L4-East' ? { text: 'Has shuttering started on slab S-7, S-8?', opts: ['Yes', 'No', 'Partly'] } : k === 'L3-East' ? { text: 'Is plaster started on the north wall?', opts: ['Yes', 'No', 'Partly'] } : null;
+    }
+    const ids = S.rows.filter((r) => !r.info).flatMap((r) => r.ids);
+    if (ids.length) setTags([{ anchor: anchorOf(ids), html: `${I('sparkles', 'sm')}${S.rows.filter((r) => r.on && !r.info).length} proposed changes` }]);
+    render();
+    sc.request();
+  }
+
+  function bind() {
+    $$('[data-m]').forEach((b) => (b.onclick = () => { S.method = b.dataset.m; render(); methodBody(S.method); }));
+    const chg = $('#chg');
+    if (chg) chg.onclick = () => { S.step = 1; S.ctx = null; S.photos = []; sc.setFocus(null); setTags([]); render(); };
+    const shoot = $('#shoot');
+    if (shoot) shoot.onclick = () => {
+      const f = $('#flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+      const now = new Date(Z.TODAY.getTime() + S.photos.length * 47000);
+      S.photos.push({ kind: photoKind(), seed: 'p' + S.photos.length + (S.ctx ? S.ctx.key : ''), time: now.toTimeString().slice(0, 5) });
+      S.cur = S.photos.length - 1;
+      setTimeout(render, 180);
+    };
+    $$('[data-th]').forEach((t) => (t.onclick = () => { S.cur = +t.dataset.th; render(); }));
+    const mic = $('#mic');
+    if (mic) mic.onclick = async () => { mic.classList.add('on'); await U.sleep(1300); mic.classList.remove('on'); S.details.push(S.ctx.level === 3 ? 'Chasing done on the north side' : 'C-08 to C-10 poured this morning'); render(); };
+    const an = $('#analyse');
+    if (an) an.onclick = analyse;
+    const drop = $('#drop');
+    if (drop) drop.onclick = () => { const kinds = ['walls', 'mixed', 'mixed', 'slab', 'walls', 'mixed']; S.photos = kinds.map((k, i) => ({ kind: k, seed: 'bulk' + i, time: '17:' + (10 + i * 3) })); render(); };
+    $$('[data-acc]').forEach((b) => (b.onclick = () => { const r = S.rows[+b.dataset.acc]; r.on = true; render(); sc.request(); }));
+    $$('[data-rej]').forEach((b) => (b.onclick = () => { const r = S.rows[+b.dataset.rej]; r.on = false; render(); sc.request(); }));
+    $$('[data-qa]').forEach((b) => (b.onclick = () => { U.toast('QA inspection requested · Meera K. notified', { icon: 'shield-check' }); b.disabled = true; b.textContent = 'Requested'; }));
+    $$('[data-q]').forEach((b) => (b.onclick = () => {
+      const ans = S.q.opts[+b.dataset.q];
+      if (S.ctx && S.ctx.key === 'L4-East' && ans !== 'No') S.rows.push({ on: true, src: 'Your answer', label: `Slab S-7, S-8 · shuttering ${ans === 'Partly' ? 'partly ' : ''}started`, ids: ['L4-S7', 'L4-S8'], from: { status: 'in-progress', pct: 25 }, to: { status: 'in-progress', pct: ans === 'Partly' ? 25 : 50 }, conf: 90 });
+      if (mode === 'bulk' && ans !== 'Skip') S.rows.push({ on: true, src: 'Photo 4', label: `${ans} · walls (you confirmed the level)`, ids: Z.elements.filter((e) => e.level === (ans === 'Level 3' ? 3 : 4) && e.type === 'wall' && e.status === 'in-progress').map((e) => e.id), from: { status: 'in-progress', pct: 60 }, to: { status: 'in-progress', pct: 70 }, conf: 88 });
+      S.q = null; render(); sc.request();
+    }));
+    const more = $('#more');
+    if (more) more.onkeydown = (e) => {
+      if (e.key !== 'Enter' || !more.value.trim()) return;
+      const m = more.value.match(/C-?(\d{1,2})/i);
+      const lvl = S.ctx ? S.ctx.level : 4;
+      const el = m && byId(`L${lvl}-C${m[1].padStart(2, '0')}`);
+      if (el) S.rows.push({ on: true, src: '“' + more.value + '”', label: `${el.name} · concrete pour`, ids: [el.id], from: { status: el.status, pct: el.pct }, to: { status: el.status === 'delayed' ? 'delayed' : 'in-progress', pct: 80 }, conf: 83 });
+      else S.rows.push({ on: false, info: true, src: '“' + more.value + '”', label: 'Noted for the DPR. No element matched.', ids: [] });
+      render(); sc.request();
+    };
+    const mm = $('#moreMic');
+    if (mm) mm.onclick = async () => { const i = $('#more'); i.value = ''; i.placeholder = 'Listening…'; await U.sleep(900); const txt = 'C-13 poured as well'; for (let k = 1; k <= txt.length; k++) { i.value = txt.slice(0, k); await U.sleep(30); } i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); };
+    const rv = $('#review');
+    if (rv) rv.onclick = () => {
+      const rows = S.rows.filter((r) => r.on && !r.info);
+      sessionStorage.setItem('zentri.proposal', JSON.stringify({ src: mode === 'describe' ? 'describe' : mode === 'bulk' ? 'bulk' : 'capture', ctx: S.ctx ? S.ctx.label : null, baseline: fromBaseline, rows, photos: S.photos.length, notes: S.details }));
+      location.href = 'review.html?src=' + (mode === 'describe' ? 'describe' : mode === 'bulk' ? 'bulk' : 'capture');
+    };
+    const smp = $('#sample');
+    if (smp) smp.onclick = () => { $('#desc').value = 'Ground floor complete. Level 1 columns cast, slab shuttering done on the east half, reinforcement about 50%. Nothing above Level 1.'; };
+    const spk = $('#speak');
+    if (spk) spk.onclick = async () => { const d = $('#desc'); const txt = 'Ground floor complete. Level 1 columns cast, slab shuttering done on the east half, reinforcement about 50%. Nothing above Level 1.'; d.value = ''; for (let k = 1; k <= txt.length; k += 2) { d.value = txt.slice(0, k); await U.sleep(18); } d.value = txt; };
+    const itp = $('#interpret');
+    if (itp) itp.onclick = async () => {
+      S.describe = $('#desc').value;
+      S.step = 3; S.analysing = true; render();
+      await U.sleep(900);
+      S.analysing = false;
+      S.rows = describeRows(S.describe);
+      S.q = /east half/.test(S.describe.toLowerCase()) ? { text: 'Has shuttering started on the west half?', opts: ['Yes', 'No', 'Partly'] } : null;
+      sc.fit(Z.elements.filter((e) => e.level <= 2).map((e) => e.id), { k: 1.4 });
+      render(); sc.request();
+    };
+  }
+
+  /* ---------------- scanned documents (registers, challans) ---------------- */
+  function renderDoc(cap) {
+    const doc = U.params.get('doc') || 'register';
+    const reg = doc !== 'challan';
+    const rows = reg ? [['Masons · Crew C', '38', false], ['Carpenters · Crew B', '26', false], ['Bar benders', '18', true], ['Helpers', '44', false], ['Electricians', '8', true], ['Plumbers', '8', false]]
+      : [['AAC blocks 600×200×200', '2,400 nos', false], ['Cement OPC 53', '120 bags', true], ['Binding wire', '50 kg', false]];
+    cap.innerHTML = `<div class="hd"><div class="grow"><div class="label">Scan · ${reg ? 'attendance register' : 'delivery challan'}</div><h3 style="margin-top:2px">${reg ? 'Today · 19 Nov · Tower A' : 'Challan #4471 · Sri Sai Traders'}</h3></div><a class="icon-btn sm" href="${Z.wsUrl('drawer=resources&tab=' + (reg ? 'labour' : 'boq'))}">${I('x', 'sm')}</a></div>
+      <div class="bd"><div class="paper"><table>${rows.map((r) => `<tr><td>${r[0]}</td><td style="width:90px">${r[1]}</td></tr>`).join('')}</table><div style="margin-top:8px;text-align:right">Sign: ______</div></div>
+        <div class="label" style="margin:16px 0 6px">Extracted · check highlighted cells</div>
+        <table class="t">${rows.map((r) => `<tr><td>${esc(r[0])}</td><td class="${r[2] ? 'low' : ''}" style="width:120px"><input class="cell num" value="${esc(r[1])}"></td><td class="faint tiny">${r[2] ? 'low confidence' : ''}</td></tr>`).join('')}</table></div>
+      <div class="ft"><span class="faint small grow">Mapped to ${reg ? 'Labour · today' : 'BOQ · material in'}</span><a class="btn primary" href="${Z.wsUrl('drawer=resources&tab=' + (reg ? 'labour' : 'boq'))}" id="savedoc">Save entries</a></div>`;
+    $('#savedoc').onclick = () => sessionStorage.setItem('zentri.toast', reg ? 'Attendance saved · 142 present' : 'Material received · 3 lines added to BOQ');
+  }
+
+  /* ---------------- boot ---------------- */
+  const pc = ctxFromParam(U.params.get('ctx'));
+  if (mode === 'describe') { S.step = 1; sc.fit(null, { instant: true, k: 1.0 }); }
+  if (pc && mode === 'context') setCtx(pc, pc.el ? 'From the spatial card' : 'From your zone');
+  else render();
+})();
+</script>
+</body>
+</html>

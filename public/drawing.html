@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zentri · Drawing viewer</title>
+<link rel="stylesheet" href="assets/css/zentri.css">
+<script src="assets/js/theme.js"></script>
+<style>
+  .bar-top { position: fixed; top: 12px; left: 12px; right: 12px; z-index: 30; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 999px; }
+  .stage { position: fixed; top: 76px; left: 16px; right: 360px; bottom: 16px; display: flex; gap: 12px; }
+  .pane { flex: 1; position: relative; border-radius: var(--radius-panel); overflow: hidden; background: #fbfaf7; box-shadow: var(--shadow); }
+  [data-mode="dark"] .pane { background: #e9e7e1; }
+  .pane svg { width: 100%; height: 100%; display: block; touch-action: none; }
+  .pane .cap { position: absolute; left: 10px; top: 10px; font-size: 0.78em; padding: 3px 9px; border-radius: 8px; background: rgba(20, 24, 31, 0.75); color: #fff; }
+  .side { position: fixed; top: 76px; right: 16px; bottom: 16px; width: 330px; padding: 14px; overflow-y: auto; z-index: 20; }
+  .banner { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 25; padding: 8px 14px; display: flex; gap: 10px; align-items: center; font-size: 0.9em; border-color: color-mix(in srgb, var(--status-in-progress) 50%, transparent) !important; }
+  .mk { padding: 10px; border-radius: 12px; border: 1px solid var(--border-color); margin-top: 8px; font-size: 0.9em; }
+  .mk input { margin-top: 6px; height: 32px; }
+  .tool.on { background: var(--color-primary); color: var(--on-primary); }
+</style>
+</head>
+<body>
+<div class="scene"></div>
+<header class="bar-top glass" id="top"></header>
+<main class="stage" id="stage"></main>
+<aside class="side glass" id="side"></aside>
+<script src="assets/js/icons.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+(function () {
+  const { $, $$, esc } = U, I = U.icon;
+  U.mockNav();
+  const no = U.params.get('no') || 'S-204';
+  const versions = Z.docs.filter((d) => d.no === no);
+  const latest = versions.find((d) => d.latest) || versions[0] || Z.docs[0];
+  let doc = versions.find((d) => d.rev === U.params.get('rev')) || latest;
+  const prevRev = { 'S-204': 'B', 'A-310': 'B', 'S-201': 'A', 'A-101': 'C', 'M-401': '—', 'SP-01': '1' }[no] || 'A';
+  const S = { tool: 'pan', marks: [], compare: false, sbs: false, vb: [0, 0, 1200, 800] };
+
+  /* ---------------- drawing generator ---------------- */
+  const ink = '#2b2f36', faint = '#9aa0a8', red = '#E5484D', green = '#12A150';
+  const gx = (i) => 170 + i * 180, gz = (j) => 150 + j * 220;
+  function grid() {
+    let g = '';
+    Z.GRID_X.forEach((t, i) => { g += `<line x1="${gx(i)}" y1="90" x2="${gx(i)}" y2="${gz(2) + 70}" stroke="${faint}" stroke-dasharray="14 4 2 4"/><circle cx="${gx(i)}" cy="70" r="16" fill="none" stroke="${ink}"/><text x="${gx(i)}" y="75" text-anchor="middle" font-size="15" fill="${ink}">${t}</text>`; });
+    Z.GRID_Z.forEach((t, j) => { g += `<line x1="110" y1="${gz(j)}" x2="${gx(4) + 60}" y2="${gz(j)}" stroke="${faint}" stroke-dasharray="14 4 2 4"/><circle cx="90" cy="${gz(j)}" r="16" fill="none" stroke="${ink}"/><text x="90" y="${gz(j) + 5}" text-anchor="middle" font-size="15" fill="${ink}">${t}</text>`; });
+    g += `<line x1="${gx(0)}" y1="${gz(2) + 100}" x2="${gx(4)}" y2="${gz(2) + 100}" stroke="${ink}"/>${[0, 1, 2, 3].map((i) => `<text x="${(gx(i) + gx(i + 1)) / 2}" y="${gz(2) + 94}" text-anchor="middle" font-size="12" fill="${ink}">6000</text><line x1="${gx(i)}" y1="${gz(2) + 94}" x2="${gx(i)}" y2="${gz(2) + 106}" stroke="${ink}"/>`).join('')}<line x1="${gx(4)}" y1="${gz(2) + 94}" x2="${gx(4)}" y2="${gz(2) + 106}" stroke="${ink}"/>`;
+    return g;
+  }
+  const cols = (sz, hi) => { let g = ''; for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { const n = j * 5 + i + 1; const s = (hi && hi.includes(n) ? sz[1] : sz[0]); g += `<rect x="${gx(i) - s / 2}" y="${gz(j) - s / 2}" width="${s}" height="${s}" fill="${ink}"/>`; } return g; };
+  const titleBlock = (d, rev) => `<g><rect x="860" y="660" width="320" height="120" fill="none" stroke="${ink}"/><line x1="860" y1="700" x2="1180" y2="700" stroke="${ink}"/><line x1="1080" y1="660" x2="1080" y2="780" stroke="${ink}"/>
+    <text x="872" y="687" font-size="16" font-weight="700" fill="${ink}">${d.no}</text><text x="1092" y="687" font-size="14" fill="${ink}">Rev ${rev}</text>
+    <text x="872" y="724" font-size="13" fill="${ink}">${esc(d.title)}</text><text x="872" y="746" font-size="11" fill="${faint}">Riverside Residences · Tower A · ${d.disc}</text>
+    <text x="872" y="768" font-size="11" fill="${faint}">Scale 1:100 · ${rev === d.rev ? d.updated : 'earlier'} 2026</text><text x="1092" y="724" font-size="11" fill="${faint}">${d.status}</text></g>`;
+  function sheet(rev, diff) {
+    const d = doc;
+    const isNew = rev === latest.rev;
+    let body = '';
+    const mark = (s, kind) => (diff ? (kind === 'add' ? s.replace(/stroke="[^"]*"/g, `stroke="${green}"`).replace(/fill="#2b2f36"/g, `fill="${green}"`) : s.replace(/stroke="[^"]*"/g, `stroke="${red}"`).replace(/fill="#2b2f36"/g, `fill="${red}"`)) : s);
+    if (no === 'S-204' || no === 'M-401') {
+      body += grid() + cols([22, 22]);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
+        const x0 = gx(i) + 14, x1 = gx(i + 1) - 14, y0 = gz(j) + 14, y1 = gz(j + 1) - 14;
+        const tight = i === 3 && j === 0;
+        const sp = tight && isNew ? 18 : 24;
+        let bars = '';
+        for (let y = y0 + 8; y < y1; y += sp) bars += `<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="${faint}" stroke-width="1"/>`;
+        body += tight && diff ? mark(bars, isNew ? 'add' : 'del') : bars;
+        body += `<text x="${(x0 + x1) / 2}" y="${(y0 + y1) / 2}" text-anchor="middle" font-size="12" fill="${ink}" style="paint-order:stroke" stroke="#fbfaf7" stroke-width="4">S-${j * 4 + i + 1} · T10 @ ${tight && isNew ? 125 : 150} B1</text>`;
+      }
+      if (no === 'M-401') [[gx(2) + 60, gz(0) + 80], [gx(3) + 90, gz(0) + 120], [gx(3) + 40, gz(1) + 60]].forEach(([x, y]) => { body += `<circle cx="${x}" cy="${y}" r="10" fill="none" stroke="${ink}" stroke-width="2"/><text x="${x + 16}" y="${y + 4}" font-size="11" fill="${ink}">Ø100 sleeve</text>`; });
+      else if (isNew) body += mark(`<rect x="${gx(3) + 60}" y="${gz(0) + 70}" width="40" height="40" fill="none" stroke="${ink}" stroke-width="2"/><line x1="${gx(3) + 60}" y1="${gz(0) + 70}" x2="${gx(3) + 100}" y2="${gz(0) + 110}" stroke="${ink}"/><text x="${gx(3) + 106}" y="${gz(0) + 94}" font-size="11" fill="${ink}">Opening 400×400 (MEP)</text>`, 'add');
+    } else if (no === 'A-310' || no === 'A-101') {
+      body += grid() + cols([22, 22]);
+      const wall = (x0, y0, x1, y1) => `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${ink}" stroke-width="9"/>`;
+      for (let i = 0; i < 4; i++) { body += wall(gx(i) + 14, gz(0), gx(i + 1) - 14, gz(0)) + wall(gx(i) + 14, gz(2), gx(i + 1) - 14, gz(2)); }
+      for (let j = 0; j < 2; j++) body += wall(gx(0), gz(j) + 14, gx(0), gz(j + 1) - 14) + wall(gx(4), gz(j) + 14, gx(4), gz(j + 1) - 14);
+      [0, 1].forEach((i) => {
+        const w = isNew ? 54 : 40, cx = (gx(i) + gx(i + 1)) / 2;
+        const op = `<rect x="${cx - w / 2}" y="${gz(0) - 7}" width="${w}" height="14" fill="#fbfaf7" stroke="${ink}"/><text x="${cx}" y="${gz(0) - 16}" text-anchor="middle" font-size="12" fill="${ink}">W-N${i + 1} · opening ${isNew ? 1200 : 900}</text>`;
+        body += diff ? mark(op, isNew ? 'add' : 'del') : op;
+      });
+      body += `<text x="${gx(0)}" y="${gz(2) + 140}" font-size="13" fill="${ink}">${no === 'A-310' ? 'LEVEL 3 · WALLS & OPENINGS' : 'GROUND FLOOR PLAN'}</text>`;
+    } else if (no === 'S-201') {
+      body += `<text x="80" y="90" font-size="18" font-weight="700" fill="${ink}">LEVEL 4 · COLUMN SCHEDULE</text>`;
+      for (let n = 1; n <= 15; n++) {
+        const x = 80 + ((n - 1) % 5) * 150, y = 130 + Math.floor((n - 1) / 5) * 170;
+        const big = (n === 14 || n === 15) && isNew;
+        const s = big ? 72 : 60;
+        const cell = `<rect x="${x}" y="${y}" width="130" height="150" fill="none" stroke="${faint}"/><text x="${x + 10}" y="${y + 22}" font-size="13" font-weight="600" fill="${ink}">C-${String(n).padStart(2, '0')}</text><rect x="${x + 65 - s / 2}" y="${y + 40}" width="${s}" height="${s}" fill="none" stroke="${ink}" stroke-width="2"/><text x="${x + 10}" y="${y + 138}" font-size="11" fill="${ink}">${big ? '600×600 · 12-T20' : '500×500 · 8-T20'}</text>`;
+        body += diff && (n === 14 || n === 15) ? mark(cell, isNew ? 'add' : 'del') : cell;
+      }
+    } else {
+      body += `<text x="80" y="100" font-size="20" font-weight="700" fill="${ink}">${esc(d.title)}</text>` + Array.from({ length: 22 }, (_, i) => `<line x1="80" y1="${140 + i * 22}" x2="${700 + (i % 4) * 60}" y2="${140 + i * 22}" stroke="${faint}" stroke-width="5" stroke-linecap="round"/>`).join('');
+    }
+    return `<rect x="20" y="20" width="1160" height="760" fill="none" stroke="${ink}" stroke-width="2"/>${body}${titleBlock(d, rev)}`;
+  }
+  function marksSVG() {
+    return S.marks.map((m, i) => {
+      const c = '#D6336C';
+      if (m.t === 'cloud') { const { x, y, w, h } = m; let p = ''; const r = 12; for (let k = x; k < x + w; k += r * 2) p += `M${k} ${y} a${r} ${r} 0 0 1 ${r * 2} 0 `; for (let k = y; k < y + h; k += r * 2) p += `M${x + w} ${k} a${r} ${r} 0 0 1 0 ${r * 2} `; for (let k = x + w; k > x; k -= r * 2) p += `M${k} ${y + h} a${r} ${r} 0 0 1 ${-r * 2} 0 `; for (let k = y + h; k > y; k -= r * 2) p += `M${x} ${k} a${r} ${r} 0 0 1 0 ${-r * 2} `; return `<path d="${p}" fill="none" stroke="${c}" stroke-width="2.5"/><text x="${x + w + 8}" y="${y + 4}" font-size="14" font-weight="700" fill="${c}">${i + 1}</text>`; }
+      if (m.t === 'arrow') { const a = Math.atan2(m.y2 - m.y, m.x2 - m.x); return `<line x1="${m.x}" y1="${m.y}" x2="${m.x2}" y2="${m.y2}" stroke="${c}" stroke-width="2.5"/><path d="M${m.x2} ${m.y2} l${-14 * Math.cos(a - 0.4)} ${-14 * Math.sin(a - 0.4)} M${m.x2} ${m.y2} l${-14 * Math.cos(a + 0.4)} ${-14 * Math.sin(a + 0.4)}" stroke="${c}" stroke-width="2.5"/><text x="${m.x - 14}" y="${m.y - 6}" font-size="14" font-weight="700" fill="${c}">${i + 1}</text>`; }
+      if (m.t === 'measure') { const d = (Math.hypot(m.x2 - m.x, m.y2 - m.y) / 180) * 6; return `<line x1="${m.x}" y1="${m.y}" x2="${m.x2}" y2="${m.y2}" stroke="#1C7ED6" stroke-width="2" stroke-dasharray="6 3"/><text x="${(m.x + m.x2) / 2}" y="${(m.y + m.y2) / 2 - 8}" font-size="14" font-weight="700" fill="#1C7ED6" text-anchor="middle">${d.toFixed(2)} m</text>`; }
+      return `<text x="${m.x}" y="${m.y}" font-size="16" font-weight="700" fill="${c}">${i + 1}. ${esc(m.text)}</text>`;
+    }).join('');
+  }
+
+  /* ---------------- layout ---------------- */
+  function renderTop() {
+    const tools = [['pan', 'mouse-pointer-click', 'Pan'], ['cloud', 'message-square', 'Cloud'], ['arrow', 'arrow-right', 'Arrow'], ['text', 'pencil', 'Text'], ['measure', 'ruler', 'Measure']];
+    $('#top').innerHTML = `<a class="btn sm ghost" href="${Z.wsUrl('drawer=documents')}">${I('chevron-left', 'sm')} Workspace</a>
+      <button class="btn sm" id="pick">${I('file-text', 'sm')} <b>${doc.no}</b> · ${esc(doc.title)} · Rev ${doc.rev} ${I('chevron-down', 'sm')}</button>
+      <span class="tag">${doc.latest ? I('circle-check', 'sm') + ' Latest approved' : doc.status}</span><div class="grow"></div>
+      <div class="seg">${tools.map((t) => `<button class="${S.tool === t[0] ? 'on' : ''}" data-tool="${t[0]}" title="${t[2]}">${I(t[1], 'sm')}</button>`).join('')}</div>
+      <button class="btn sm ${S.compare ? 'primary' : ''}" id="cmp">${I('git-compare', 'sm')} Compare Rev ${prevRev} ↔ ${latest.rev}</button>
+      <button class="btn sm" id="in3d">${I('cuboid', 'sm')} Show in 3D</button>${U.avatar()}`;
+    U.bindAvatar($('#top'));
+    $$('[data-tool]').forEach((b) => (b.onclick = () => { S.tool = b.dataset.tool; renderTop(); }));
+    $('#cmp').onclick = () => { S.compare = !S.compare; render(); };
+    $('#in3d').onclick = () => (location.href = Z.wsUrl('lens=drawings'));
+    $('#pick').onclick = (e) => U.menu(e.currentTarget, [{ header: 'Revisions' }, ...versions.map((v) => ({ label: `Rev ${v.rev} · ${v.status}`, on: v === doc, fn: () => { doc = v; render(); } })), 'sep', { header: 'Other drawings' }, ...[...new Set(Z.docs.map((d) => d.no))].filter((n) => n !== no).map((n) => ({ label: n + ' · ' + Z.docs.find((d) => d.no === n).title, href: 'drawing.html?no=' + n }))], { align: 'left' });
+  }
+  function pane(rev, label, diff) {
+    return `<div class="pane"><svg viewBox="${S.vb.join(' ')}" data-pane>${sheet(rev, diff)}${marksSVG()}</svg>${label ? `<span class="cap">${label}</span>` : ''}</div>`;
+  }
+  function render() {
+    renderTop();
+    const old = $('.banner');
+    if (old) old.remove();
+    if (!doc.latest) document.body.appendChild(U.el(`<div class="banner glass">${I('triangle-alert', 'sm')} You are viewing Rev ${doc.rev} (${doc.status.toLowerCase()}). <button class="btn sm primary" id="toLatest">Open latest approved Rev ${latest.rev}</button></div>`));
+    const tl = $('#toLatest');
+    if (tl) tl.onclick = () => { doc = latest; render(); };
+    if (S.compare && S.sbs) $('#stage').innerHTML = pane(prevRev, `Rev ${prevRev}`, false) + pane(latest.rev, `Rev ${latest.rev}`, false);
+    else if (S.compare) $('#stage').innerHTML = `<div class="pane"><svg viewBox="${S.vb.join(' ')}" data-pane><g opacity="0.9">${sheet(prevRev, true)}</g><g>${sheet(latest.rev, true)}</g>${marksSVG()}</svg><span class="cap">Overlay · <span style="color:#ff8f8f">red = Rev ${prevRev} only</span> · <span style="color:#7be0a6">green = Rev ${latest.rev} only</span></span></div>`;
+    else $('#stage').innerHTML = pane(doc.rev, null, false);
+    bindPanes();
+    renderSide();
+  }
+  const changes = { 'S-204': ['Panel S-4: bottom bars T10 @ 150 → T10 @ 125', 'New opening 400×400 in S-4 for MEP sleeves'], 'A-310': ['Openings W-N1, W-N2: 900 → 1200 mm (see RFI-014)'], 'S-201': ['C-14, C-15: 500×500 → 600×600, 8-T20 → 12-T20'], 'A-101': ['Lobby door moved 600 mm east'], 'M-401': ['First issue'], 'SP-01': ['Cover to slabs 20 → 25 mm'] };
+  function renderSide() {
+    $('#side').innerHTML = `${S.compare ? `<div class="row between"><h3>Changes</h3><div class="seg"><button class="${S.sbs ? '' : 'on'}" data-sbs="0">Overlay</button><button class="${S.sbs ? 'on' : ''}" data-sbs="1">Side by side</button></div></div>
+        <div style="margin:8px 0 16px">${(changes[no] || []).map((c) => `<div class="small" style="padding:6px 0;border-top:1px solid var(--hairline)">${I('git-compare', 'sm')} ${esc(c)}</div>`).join('')}</div>` : ''}
+      <div class="row between"><h3>Markups</h3><span class="faint small">${S.marks.length}</span></div>
+      ${S.marks.length ? S.marks.map((m, i) => `<div class="mk"><div class="row between"><b>${i + 1} · ${m.t}</b><button class="icon-btn sm" data-del="${i}">${I('trash-2', 'sm')}</button></div>
+          <input class="input" data-cm="${i}" placeholder="Comment pinned here" value="${esc(m.comment || '')}">
+          <div class="row" style="margin-top:8px"><button class="btn sm" data-rfi="${i}">${I('circle-help', 'sm')} Raise RFI</button><button class="btn sm ghost" data-task="${i}">${I('plus', 'sm')} Task</button></div></div>`).join('')
+        : `<p class="faint small" style="margin-top:6px">Pick a tool in the top bar and drag on the drawing. Wheel to zoom, drag to pan.</p>`}
+      <div class="label" style="margin-top:16px">Linked</div>
+      <div class="small" style="padding:6px 0">${I('cuboid', 'sm')} ${esc(doc.area)} · ${doc.els.length} elements</div>
+      ${Z.rfis.filter((r) => r.drawing === no).map((r) => `<a class="small" style="display:block;padding:6px 0" href="${Z.wsUrl('panel=rfis&id=' + r.id)}">${I('circle-help', 'sm')} ${r.id} · ${esc(r.status)}</a>`).join('')}`;
+    $$('[data-sbs]').forEach((b) => (b.onclick = () => { S.sbs = b.dataset.sbs === '1'; render(); }));
+    $$('[data-del]').forEach((b) => (b.onclick = () => { S.marks.splice(+b.dataset.del, 1); render(); }));
+    $$('[data-cm]').forEach((inp) => (inp.onchange = () => { S.marks[+inp.dataset.cm].comment = inp.value; }));
+    $$('[data-rfi]').forEach((b) => (b.onclick = () => { const m = S.marks[+b.dataset.rfi]; U.modal({ title: 'Raise RFI from markup ' + (+b.dataset.rfi + 1), body: `<label class="field"><span>Question</span><textarea class="input" rows="3">${esc(m.comment || `Please confirm the change on ${no} Rev ${doc.rev}.`)}</textarea></label><p class="faint small" style="margin-top:8px">Linked to ${no} Rev ${doc.rev}, the markup and ${esc(doc.area)}.</p>`, actions: [{ label: 'Cancel', ghost: true }, { label: 'Raise RFI', primary: true, fn: () => U.toast('RFI-016 raised · pinned in the model', { action: { label: 'Open', href: Z.wsUrl('panel=rfis') } }) }] }); }));
+    $$('[data-task]').forEach((b) => (b.onclick = () => U.toast('Task created from markup · assigned to Ananya R.', { icon: 'plus' })));
+  }
+
+  /* ---------------- interaction: zoom, pan, markups ---------------- */
+  function bindPanes() {
+    $$('[data-pane]').forEach((svg) => {
+      const pt = (e) => { const r = svg.getBoundingClientRect(); const s = Math.max(S.vb[2] / r.width, S.vb[3] / r.height); const ox = (r.width * s - S.vb[2]) / 2, oy = (r.height * s - S.vb[3]) / 2; return [S.vb[0] + (e.clientX - r.left) * s - ox, S.vb[1] + (e.clientY - r.top) * s - oy, s]; };
+      svg.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = pt(e); const k = Math.exp(e.deltaY * 0.0015); const w = Math.max(200, Math.min(2400, S.vb[2] * k)), h = (w * 2) / 3; S.vb = [x - ((x - S.vb[0]) * w) / S.vb[2], y - ((y - S.vb[1]) * h) / S.vb[3], w, h]; $$('[data-pane]').forEach((s) => s.setAttribute('viewBox', S.vb.join(' '))); }, { passive: false });
+      svg.addEventListener('pointerdown', (e) => {
+        svg.setPointerCapture(e.pointerId);
+        const [x0, y0, s] = pt(e);
+        if (S.tool === 'pan') {
+          const vb0 = S.vb.slice(), cx = e.clientX, cy = e.clientY;
+          svg.onpointermove = (ev) => { S.vb = [vb0[0] - (ev.clientX - cx) * s, vb0[1] - (ev.clientY - cy) * s, vb0[2], vb0[3]]; $$('[data-pane]').forEach((q) => q.setAttribute('viewBox', S.vb.join(' '))); };
+          svg.onpointerup = () => { svg.onpointermove = null; };
+          return;
+        }
+        if (S.tool === 'text') {
+          U.modal({ title: 'Text markup', body: '<input class="input" value="Check this">', onOpen: (m) => U.$('input', m).select(),
+            actions: [{ label: 'Cancel', ghost: true }, { label: 'Add', primary: true, fn: (m) => { const text = U.$('input', m).value.trim(); if (text) { S.marks.push({ t: 'text', x: x0, y: y0, text }); render(); } } }] });
+          return;
+        }
+        const m = S.tool === 'cloud' ? { t: 'cloud', x: x0, y: y0, w: 1, h: 1 } : { t: S.tool, x: x0, y: y0, x2: x0, y2: y0 };
+        S.marks.push(m);
+        svg.onpointermove = (ev) => {
+          const [x, y] = pt(ev);
+          if (m.t === 'cloud') { m.w = Math.max(24, x - x0); m.h = Math.max(24, y - y0); } else { m.x2 = x; m.y2 = y; }
+          const layer = svg.querySelector('[data-mk]') || svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'g'));
+          layer.setAttribute('data-mk', '1');
+          layer.innerHTML = marksSVG();
+        };
+        svg.onpointerup = () => { svg.onpointermove = null; render(); };
+      });
+    });
+  }
+  render();
+})();
+</script>
+</body>
+</html>
